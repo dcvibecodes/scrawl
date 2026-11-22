@@ -1,0 +1,245 @@
+openapi: 3.0.3
+info:
+  title: Scrawl API
+  version: "2026-11-22"
+  description: >
+    Scoped owner-created API for reading content, preparing drafts, publishing
+    approved articles and making precise edits. API keys grant technical access,
+    not blanket publication consent.
+servers:
+  - url: https://blog.example.com/api/v1
+    description: Replace with your SCRAWL_PUBLIC_ORIGIN.
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: scr_<id>_<secret>
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: { type: string }
+      description: ETag from the latest read.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, maxLength: 200 }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+    RevisionFields:
+      type: object
+      properties:
+        revision: { type: integer }
+        etag: { type: string }
+        timestamp: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Post:
+      allOf:
+        - $ref: '#/components/schemas/RevisionFields'
+        - type: object
+          properties:
+            id: { type: string }
+            type: { type: string, enum: [post] }
+            content_text: { type: string }
+            url: { type: string }
+            owner_preview_url: { type: string }
+            owner_edit_url: { type: string }
+    Article:
+      allOf:
+        - $ref: '#/components/schemas/RevisionFields'
+        - type: object
+          properties:
+            id: { type: string }
+            type: { type: string, enum: [article] }
+            title: { type: string }
+            status: { type: string, enum: [draft, published] }
+            content_html: { type: string }
+            content_text: { type: string }
+            url: { type: string, nullable: true }
+            owner_preview_url: { type: string }
+            owner_edit_url: { type: string }
+    PostList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Post' }
+        next_cursor: { type: string, nullable: true }
+        has_more: { type: boolean }
+    ArticleList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Article' }
+        next_cursor: { type: string, nullable: true }
+        has_more: { type: boolean }
+paths:
+  /capabilities:
+    get:
+      summary: Describe versions, effective scopes, limits and conventions
+      responses:
+        '200': { description: Capabilities }
+        '401': { description: Invalid key, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /posts:
+    get:
+      summary: List posts
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Posts page, content: { application/json: { schema: { $ref: '#/components/schemas/PostList' } } } }
+    post:
+      summary: Create an immediately public post
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content_text]
+              additionalProperties: false
+              properties:
+                content_text: { type: string, maxLength: 20480 }
+                timestamp: { type: string, format: date-time }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } }
+        '401': { description: Invalid key }
+        '403': { description: Missing posts:publish }
+        '409': { description: Idempotency key reused with a different payload }
+  /posts/{id}:
+    get:
+      summary: Read a post
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Post, content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } }
+        '404': { description: Not found }
+    patch:
+      summary: Update supplied post fields only
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                content_text: { type: string }
+                timestamp: { type: string, format: date-time }
+      responses:
+        '200': { description: Updated post, content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } }
+        '412': { description: Stale revision }
+  /articles:
+    get:
+      summary: List articles (published by default)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [published, draft, all], default: published } }
+      responses:
+        '200': { description: Articles page, content: { application/json: { schema: { $ref: '#/components/schemas/ArticleList' } } } }
+        '403': { description: Drafts requested without articles:drafts:read }
+    post:
+      summary: Create a private draft only
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, content_html]
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 300 }
+                content_html: { type: string }
+                timestamp: { type: string, format: date-time }
+                status: { type: string, enum: [draft] }
+      responses:
+        '201': { description: Draft created, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '400': { description: Published status or invalid input }
+  /articles/{id}:
+    get:
+      summary: Read an article with exact saved HTML
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Article, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '404': { description: Not found (including drafts without draft read) }
+    patch:
+      summary: Update title, content_html and/or timestamp only
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string }
+                content_html: { type: string }
+                timestamp: { type: string, format: date-time }
+      responses:
+        '200': { description: Updated article, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '403': { description: Missing write scope for the current status }
+        '412': { description: Stale revision }
+        '428': { description: If-Match required }
+  /articles/{id}/publish:
+    post:
+      summary: Explicit draft-to-published transition
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                published_at: { type: string, format: date-time }
+                preserve_date: { type: boolean }
+              description: Supply exactly one of published_at or preserve_date.
+      responses:
+        '200': { description: Published article, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '400': { description: A publication date choice is required }
+        '403': { description: Missing articles:publish or read permission }
+        '409': { description: Already published }
+        '412': { description: Stale revision }

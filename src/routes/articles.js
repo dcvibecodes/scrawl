@@ -6,6 +6,7 @@ const { getBlogTitle, getOwnerName, getSettings } = require('../config');
 const { escapeHtml, sanitizeArticleHtml, stripHtml, formatDate, generateId, extractImageRefs } = require('../utils/html');
 const { requireOwner } = require('../middleware/auth');
 const { renderCommentsSection } = require('../utils/comments');
+const { withTransaction } = require('../services/content');
 const imageStore = require('../services/images');
 
 // List articles
@@ -168,14 +169,17 @@ router.post('/articles', requireOwner, async (req, res) => {
         // Support backdated articles
         const timestamp = date ? new Date(date + 'T12:00:00').getTime() : Date.now();
 
-        await db.run(
-            'INSERT INTO articles (id, title, content, timestamp, status) VALUES (?, ?, ?, ?, ?)',
-            [id, title.trim(), sanitizedContent, timestamp, articleStatus]
-        );
-        await db.run(
-            'INSERT INTO articles_fts (id, title, content) VALUES (?, ?, ?)',
-            [id, title.trim(), stripHtml(sanitizedContent)]
-        );
+        await withTransaction(async (tx) => {
+            await tx.run(
+                `INSERT INTO articles (id, title, content, timestamp, status, revision, updated_at)
+                 VALUES (?, ?, ?, ?, ?, 1, ?)`,
+                [id, title.trim(), sanitizedContent, timestamp, articleStatus, Date.now()]
+            );
+            await tx.run(
+                'INSERT INTO articles_fts (id, title, content) VALUES (?, ?, ?)',
+                [id, title.trim(), stripHtml(sanitizedContent)]
+            );
+        });
 
         res.json({ success: true, id });
     } catch (err) {
@@ -226,7 +230,12 @@ router.get('/articles/:id', async (req, res) => {
             </form>
         ` : '';
 
+        const conflictNotice = req.query.conflict === '1'
+            ? '<p class="settings-hint" style="margin-bottom:16px;color:#d96b6b;">This article was changed somewhere else while your editor was open. The newer version is shown below; reopen the editor to make further changes.</p>'
+            : '';
+
         const bodyContent = `
+            ${conflictNotice}
             <article>
                 <h1 class="article-title">${escapeHtml(article.title)}${draftBadge}</h1>
                 <div class="article-meta" title="${fullDate}">${dateStr}</div>
@@ -345,7 +354,7 @@ router.get('/articles/:id/edit', requireOwner, async (req, res) => {
                 </div>
             </form>
             <script src="/article-editor.js?v=44"></script>
-            <script>initArticleEditor({ mode: 'edit', articleId: '${article.id}', isDraft: ${isDraft} });</script>
+            <script>initArticleEditor({ mode: 'edit', articleId: '${article.id}', isDraft: ${isDraft}, revision: ${Number(article.revision) || 1} });</script>
         `;
 
         res.send(layoutTemplate({
@@ -371,33 +380,58 @@ router.put('/articles/:id', requireOwner, async (req, res) => {
             return res.status(400).json({ success: false, error: 'Title and content required.' });
         }
 
-        const oldRow = await db.get('SELECT content FROM articles WHERE id = ?', [req.params.id]);
+        const expectedRevision = req.body._revision === undefined || req.body._revision === ''
+            ? null
+            : parseInt(req.body._revision, 10);
         const sanitizedContent = sanitizeArticleHtml(content);
         const articleStatus = status === 'draft' ? 'draft' : 'published';
+        const nextTitle = title.trim();
+        const timestamp = date ? new Date(date + 'T12:00:00').getTime() : null;
 
-        if (date) {
-            const timestamp = new Date(date + 'T12:00:00').getTime();
-            await db.run(
-                'UPDATE articles SET title = ?, content = ?, status = ?, timestamp = ? WHERE id = ?',
-                [title.trim(), sanitizedContent, articleStatus, timestamp, req.params.id]
+        const outcome = await withTransaction(async (tx) => {
+            const oldRow = await tx.get('SELECT * FROM articles WHERE id = ?', [req.params.id]);
+            if (!oldRow) return { missing: true };
+            if (expectedRevision !== null && Number.isFinite(expectedRevision)
+                && expectedRevision !== oldRow.revision) {
+                return { conflict: true };
+            }
+            if (timestamp !== null) {
+                await tx.run(
+                    `UPDATE articles SET title = ?, content = ?, status = ?, timestamp = ?,
+                     updated_at = ?, revision = revision + 1 WHERE id = ?`,
+                    [nextTitle, sanitizedContent, articleStatus, timestamp, Date.now(), req.params.id]
+                );
+            } else {
+                await tx.run(
+                    `UPDATE articles SET title = ?, content = ?, status = ?,
+                     updated_at = ?, revision = revision + 1 WHERE id = ?`,
+                    [nextTitle, sanitizedContent, articleStatus, Date.now(), req.params.id]
+                );
+            }
+            await tx.run('DELETE FROM articles_fts WHERE id = ?', [req.params.id]);
+            await tx.run(
+                'INSERT INTO articles_fts (id, title, content) VALUES (?, ?, ?)',
+                [req.params.id, nextTitle, stripHtml(sanitizedContent)]
             );
-        } else {
-            await db.run(
-                'UPDATE articles SET title = ?, content = ?, status = ? WHERE id = ?',
-                [title.trim(), sanitizedContent, articleStatus, req.params.id]
-            );
+            return {
+                removed: extractImageRefs(oldRow.content).filter(function (id) {
+                    return extractImageRefs(sanitizedContent).indexOf(id) === -1;
+                })
+            };
+        });
+
+        if (outcome.missing) return res.status(404).json({ success: false, error: 'Article not found.' });
+        if (outcome.conflict) {
+            return res.status(409).json({
+                success: false,
+                code: 'revision_conflict',
+                error: 'This article changed elsewhere. Reload before saving so you do not lose the newer edit.'
+            });
         }
-        await db.run(
-            'UPDATE articles_fts SET title = ?, content = ? WHERE id = ?',
-            [title.trim(), stripHtml(sanitizedContent), req.params.id]
-        );
 
         // GC images removed from the article (undo-friendly: files stay until save)
-        if (oldRow) {
-            const removed = extractImageRefs(oldRow.content).filter(function(id) {
-                return extractImageRefs(sanitizedContent).indexOf(id) === -1;
-            });
-            await imageStore.gcImageRefs(removed);
+        if (outcome.removed && outcome.removed.length) {
+            await imageStore.gcImageRefs(outcome.removed);
         }
 
         res.json({ success: true });
@@ -410,13 +444,15 @@ router.put('/articles/:id', requireOwner, async (req, res) => {
 // Delete article
 router.post('/articles/:id/delete', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
-        const article = await db.get('SELECT content FROM articles WHERE id = ?', [req.params.id]);
-        await db.run('DELETE FROM articles WHERE id = ?', [req.params.id]);
-        await db.run('DELETE FROM articles_fts WHERE id = ?', [req.params.id]);
-        await db.run('DELETE FROM comments WHERE article_id = ?', [req.params.id]);
+        const article = await withTransaction(async (tx) => {
+            const row = await tx.get('SELECT content FROM articles WHERE id = ?', [req.params.id]);
+            await tx.run('DELETE FROM articles WHERE id = ?', [req.params.id]);
+            await tx.run('DELETE FROM articles_fts WHERE id = ?', [req.params.id]);
+            await tx.run('DELETE FROM comments WHERE article_id = ?', [req.params.id]);
+            return row;
+        });
 
-        // Free disk space: purge images that lived only in this article
+        // Free disk space: purge images that are no longer referenced anywhere
         if (article) await imageStore.gcImageRefs(extractImageRefs(article.content));
 
         if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
@@ -435,8 +471,12 @@ router.post('/articles/:id/delete', requireOwner, async (req, res) => {
 // Unpublish article (set status to draft)
 router.post('/articles/:id/unpublish', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
-        await db.run("UPDATE articles SET status = 'draft' WHERE id = ?", [req.params.id]);
+        await withTransaction(async (tx) => {
+            await tx.run(
+                "UPDATE articles SET status = 'draft', updated_at = ?, revision = revision + 1 WHERE id = ?",
+                [Date.now(), req.params.id]
+            );
+        });
 
         if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
             return res.json({ success: true });

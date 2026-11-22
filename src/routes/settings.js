@@ -5,6 +5,7 @@ const { getDb } = require('../db');
 const { getBlogTitle, getOwnerName, getCopyright, getSettings, saveSettings, getOwnerUser } = require('../config');
 const { requireOwner } = require('../middleware/auth');
 const { escapeHtml } = require('../utils/html');
+const apiKeys = require('../services/apiKeys');
 
 // Settings page (owner only)
 router.get('/settings', requireOwner, (req, res) => {
@@ -183,6 +184,59 @@ router.get('/settings', requireOwner, (req, res) => {
                 <input type="text" id="settingsUsername" value="${escapeHtml(ownerUser)}" placeholder="your-username" required minlength="3" maxlength="30" autocomplete="username" class="comment-author-input" style="max-width:100%;">
                 <button type="button" class="comment-submit-btn" onclick="saveUsername()">Save</button>
                 <span class="settings-status" id="usernameStatus"></span>
+            </div>
+
+            <!-- API Keys -->
+            <div class="settings-section" id="apiKeysSection">
+                <h3>API Keys</h3>
+                <p class="settings-hint">Let an external assistant read content, prepare drafts and make approved changes. Keys grant technical access only — they are not permission to publish or edit without your approval each time.</p>
+
+                <div id="apiKeyReveal" class="api-key-reveal" hidden>
+                    <p class="api-key-reveal-title">Copy this key now — it is shown once and cannot be recovered.</p>
+                    <code id="apiKeyRevealValue" class="api-key-secret"></code>
+                    <div class="api-key-reveal-actions">
+                        <button type="button" class="comment-submit-btn" onclick="copyApiKey(this)">Copy key</button>
+                        <button type="button" class="back-link api-key-dismiss" onclick="dismissApiKeyReveal()">I saved it</button>
+                    </div>
+                    <p class="api-key-warning">Store it in your password manager or local secret store. Never put it in a URL, browser storage, screenshots or public code.</p>
+                </div>
+
+                <div class="api-key-create">
+                    <label class="api-key-field-label" for="apiKeyLabel">Label</label>
+                    <input type="text" id="apiKeyLabel" maxlength="60" placeholder="e.g. Writing assistant" class="comment-author-input api-key-label-input" autocomplete="off">
+                    <label class="api-key-field-label" for="apiKeyExpiry">Expiry</label>
+                    <select id="apiKeyExpiry" class="comment-author-input api-key-expiry">
+                        <option value="0">Never</option>
+                        <option value="7">7 days</option>
+                        <option value="30">30 days</option>
+                        <option value="90">90 days</option>
+                        <option value="180">180 days</option>
+                        <option value="365">365 days</option>
+                    </select>
+                    <div class="api-key-field-label" style="margin-top:14px;">Permissions</div>
+                    <div class="api-key-scope-list" id="apiKeyScopes">
+                        ${apiKeys.SCOPES.map(function(scope) {
+                            const checked = apiKeys.READ_ONLY_SCOPES.includes(scope.name) ? 'checked' : '';
+                            return `<label class="api-key-scope">
+                                <input type="checkbox" value="${escapeHtml(scope.name)}" ${checked}>
+                                <span class="api-key-scope-text">
+                                    <span class="api-key-scope-name">${escapeHtml(scope.label)}</span>
+                                    <span class="settings-desc">${escapeHtml(scope.description)}</span>
+                                </span>
+                            </label>`;
+                        }).join('')}
+                    </div>
+                    <div class="api-key-create-actions">
+                        <button type="button" class="comment-submit-btn" id="createApiKeyBtn" onclick="createApiKey()">Create key</button>
+                        <span class="settings-status" id="apiKeyStatus" aria-live="polite"></span>
+                    </div>
+                </div>
+
+                <h4 class="api-key-list-heading">Existing keys</h4>
+                <div id="apiKeysList"><p class="settings-hint" style="font-size:0.85rem;">Loading…</p></div>
+
+                <h4 class="api-key-list-heading">Recent API activity</h4>
+                <div id="apiKeyAudit"><p class="settings-hint" style="font-size:0.85rem;">Loading…</p></div>
             </div>
 
             <!-- Edit Name -->
@@ -731,6 +785,204 @@ router.get('/settings', requireOwner, (req, res) => {
             }).catch(function(){ setStatus('customPagesStatus','Failed',false); });
         }
         renderCustomPages();
+
+        // API Keys
+        var apiKeyScopesEl = document.getElementById('apiKeyScopes');
+        var apiKeyDepends = {
+            'articles:drafts:read': ['articles:read'],
+            'articles:drafts:write': ['articles:drafts:read'],
+            'articles:published:write': ['articles:read'],
+            'articles:publish': ['articles:read'],
+            'posts:publish': ['posts:read']
+        };
+        function apiKeyScopeInputs() {
+            return Array.prototype.slice.call(apiKeyScopesEl.querySelectorAll('input[type="checkbox"]'));
+        }
+        function syncApiKeyScopes(changed) {
+            if (!changed) return;
+            var scope = changed.value;
+            if (changed.checked) {
+                (apiKeyDepends[scope] || []).forEach(function(dep) {
+                    var el = apiKeyScopesEl.querySelector('input[value="' + dep + '"]');
+                    if (el && !el.checked) { el.checked = true; syncApiKeyScopes(el); }
+                });
+            } else {
+                apiKeyScopeInputs().forEach(function(el) {
+                    if ((apiKeyDepends[el.value] || []).indexOf(scope) !== -1 && el.checked) {
+                        el.checked = false;
+                        syncApiKeyScopes(el);
+                    }
+                });
+            }
+        }
+        if (apiKeyScopesEl) {
+            apiKeyScopesEl.addEventListener('change', function(e) {
+                if (e.target && e.target.type === 'checkbox') syncApiKeyScopes(e.target);
+            });
+        }
+        function apiKeyDate(ms) {
+            if (!ms) return '—';
+            try { return new Date(ms).toLocaleString(); } catch (e) { return '—'; }
+        }
+        function apiKeyStatus(text, isError) {
+            var el = document.getElementById('apiKeyStatus');
+            if (!el) return;
+            el.textContent = text || '';
+            el.style.color = isError ? '#d96b6b' : 'var(--text-muted)';
+        }
+        function renderApiKeys(keys) {
+            var list = document.getElementById('apiKeysList');
+            if (!list) return;
+            if (!keys.length) {
+                list.innerHTML = '<p class="settings-hint" style="font-size:0.85rem;">No API keys yet.</p>';
+                return;
+            }
+            list.innerHTML = keys.map(function(k) {
+                var status = k.revokedAt ? 'revoked' : (k.expiresAt && k.expiresAt <= Date.now() ? 'expired' : 'active');
+                return '<div class="api-key-row' + (status === 'active' ? '' : ' api-key-row-inactive') + '">'
+                    + '<div class="api-key-row-main">'
+                    + '<div class="api-key-row-title">' + escapeCustomHtml(k.label)
+                    + ' <span class="api-key-badge api-key-badge-' + status + '">' + status + '</span></div>'
+                    + '<div class="api-key-meta">' + escapeCustomHtml(k.masked) + '</div>'
+                    + '<div class="api-key-meta">' + escapeCustomHtml((k.scopes || []).join(' · ')) + '</div>'
+                    + '<div class="api-key-meta">created ' + escapeCustomHtml(apiKeyDate(k.createdAt))
+                    + ' &middot; last used ' + escapeCustomHtml(k.lastUsedAt ? apiKeyDate(k.lastUsedAt) : 'never')
+                    + ' &middot; expires ' + escapeCustomHtml(k.expiresAt ? apiKeyDate(k.expiresAt) : 'never') + '</div>'
+                    + '</div>'
+                    + '<div class="api-key-row-actions">'
+                    + (k.revokedAt ? '' : '<button type="button" class="delete-btn" data-key-id="' + escapeCustomHtml(k.id) + '" onclick="revokeApiKey(this)">revoke</button>')
+                    + '</div>'
+                    + '</div>';
+            }).join('');
+        }
+        function renderApiKeyAudit(events) {
+            var el = document.getElementById('apiKeyAudit');
+            if (!el) return;
+            if (!events.length) {
+                el.innerHTML = '<p class="settings-hint" style="font-size:0.85rem;">No API activity yet.</p>';
+                return;
+            }
+            el.innerHTML = events.map(function(e) {
+                return '<div class="api-key-audit-row">'
+                    + '<span class="api-key-audit-action">' + escapeCustomHtml(e.action) + '</span>'
+                    + '<span class="api-key-meta">' + escapeCustomHtml(e.key_label)
+                    + (e.record_id ? ' &middot; ' + escapeCustomHtml(e.record_id) : '')
+                    + ' &middot; HTTP ' + escapeCustomHtml(String(e.result))
+                    + ' &middot; ' + escapeCustomHtml(apiKeyDate(e.created_at)) + '</span>'
+                    + '</div>';
+            }).join('');
+        }
+        function loadApiKeys() {
+            fetch('/api/settings/api-keys', { headers: { 'Accept': 'application/json' } })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) renderApiKeys(data.keys || []);
+                else document.getElementById('apiKeysList').innerHTML = '<p class="settings-hint" style="color:#d96b6b;">Could not load keys.</p>';
+            })
+            .catch(function() {
+                var list = document.getElementById('apiKeysList');
+                if (list) list.innerHTML = '<p class="settings-hint" style="color:#d96b6b;">Could not load keys.</p>';
+            });
+            fetch('/api/settings/api-keys/audit/recent?limit=8', { headers: { 'Accept': 'application/json' } })
+            .then(function(r) { return r.json(); })
+            .then(function(data) { if (data.success) renderApiKeyAudit(data.events || []); })
+            .catch(function() {});
+        }
+        function createApiKey() {
+            var label = document.getElementById('apiKeyLabel').value.trim();
+            var btn = document.getElementById('createApiKeyBtn');
+            var scopes = apiKeyScopeInputs().filter(function(el) { return el.checked; }).map(function(el) { return el.value; });
+            if (!label) { apiKeyStatus('Label is required.', true); document.getElementById('apiKeyLabel').focus(); return; }
+            if (!scopes.length) { apiKeyStatus('Choose at least one permission.', true); return; }
+            var original = btn.textContent;
+            btn.textContent = 'Creating…';
+            btn.disabled = true;
+            apiKeyStatus('', false);
+            fetch('/api/settings/api-keys', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Scrawl-CSRF': '1'
+                },
+                body: JSON.stringify({
+                    label: label,
+                    scopes: scopes,
+                    expires_days: parseInt(document.getElementById('apiKeyExpiry').value, 10) || 0
+                })
+            })
+            .then(function(r) { return r.json().then(function(data) { return { status: r.status, data: data }; }); })
+            .then(function(result) {
+                btn.textContent = original;
+                btn.disabled = false;
+                if (result.data.success) {
+                    document.getElementById('apiKeyRevealValue').textContent = result.data.key;
+                    document.getElementById('apiKeyReveal').hidden = false;
+                    document.getElementById('apiKeyLabel').value = '';
+                    apiKeyStatus('Key created. Copy it now.', false);
+                    loadApiKeys();
+                } else {
+                    apiKeyStatus(result.data.error || 'Could not create key.', true);
+                }
+            })
+            .catch(function() {
+                btn.textContent = original;
+                btn.disabled = false;
+                apiKeyStatus('Could not create key.', true);
+            });
+        }
+        function copyApiKey(btn) {
+            var value = document.getElementById('apiKeyRevealValue').textContent;
+            var done = function() {
+                var old = btn.textContent;
+                btn.textContent = 'Copied';
+                setTimeout(function() { btn.textContent = old; }, 2000);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(value).then(done).catch(function() {});
+            }
+        }
+        function dismissApiKeyReveal() {
+            var reveal = document.getElementById('apiKeyReveal');
+            document.getElementById('apiKeyRevealValue').textContent = '';
+            reveal.hidden = true;
+        }
+        function revokeApiKey(btn) {
+            var id = btn.getAttribute('data-key-id');
+            if (btn.dataset.confirming !== 'true') {
+                btn.textContent = 'confirm?';
+                btn.dataset.confirming = 'true';
+                setTimeout(function() {
+                    if (btn.dataset.confirming === 'true') {
+                        btn.textContent = 'revoke';
+                        btn.dataset.confirming = '';
+                    }
+                }, 3000);
+                return;
+            }
+            btn.textContent = 'revoking…';
+            btn.disabled = true;
+            fetch('/api/settings/api-keys/' + encodeURIComponent(id) + '/revoke', {
+                method: 'POST',
+                headers: { 'X-Scrawl-CSRF': '1' }
+            })
+            .then(function(r) { return r.json().then(function(data) { return { status: r.status, data: data }; }); })
+            .then(function(result) {
+                if (result.data.success) { loadApiKeys(); }
+                else {
+                    btn.textContent = 'revoke';
+                    btn.disabled = false;
+                    btn.dataset.confirming = '';
+                    apiKeyStatus(result.data.error || 'Could not revoke key.', true);
+                }
+            })
+            .catch(function() {
+                btn.textContent = 'revoke';
+                btn.disabled = false;
+                btn.dataset.confirming = '';
+                apiKeyStatus('Could not revoke key.', true);
+            });
+        }
+        loadApiKeys();
         </script>
     `;
 

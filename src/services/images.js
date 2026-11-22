@@ -6,6 +6,7 @@ try { sharp = require('sharp'); } catch (e) { sharp = null; console.warn('[image
 const { DATA_DIR } = require('../config');
 const { getDb } = require('../db');
 const { extractImageRefs } = require('../utils/html');
+const { withWriteLock } = require('./content');
 
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const EXT_BY_MIME = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'jpg', 'image/heif': 'jpg' };
@@ -92,11 +93,36 @@ async function deleteImageById(id) {
     return true;
 }
 
+// An image may be shared by posts, articles, the landing page and custom
+// pages. Only delete a file when nothing references it any more.
+async function isReferenced(id) {
+    if (!isValidImageId(id)) return false;
+    const db = getDb();
+    const like = '%/images/' + id + '.%';
+    const entry = await db.get('SELECT id FROM entries WHERE content LIKE ? LIMIT 1', [like]);
+    if (entry) return true;
+    const article = await db.get('SELECT id FROM articles WHERE content LIKE ? LIMIT 1', [like]);
+    if (article) return true;
+    const { getSettings } = require('../config');
+    const settings = getSettings();
+    if (extractImageRefs(settings.customLandingContent || '').includes(id)) return true;
+    if ((settings.customPages || []).some(function (p) {
+        return extractImageRefs(p.content || '').includes(id);
+    })) return true;
+    return false;
+}
+
 async function gcImageRefs(refIds) {
-    for (const id of refIds) {
-        await deleteImageById(id);
-    }
-    return refIds.length;
+    const ids = [...new Set(refIds || [])];
+    if (!ids.length) return 0;
+    return withWriteLock(async () => {
+        let removed = 0;
+        for (const id of ids) {
+            if (await isReferenced(id)) continue;
+            if (await deleteImageById(id)) removed++;
+        }
+        return removed;
+    });
 }
 
 // Boot-time safety net: remove rows whose image is referenced by nothing

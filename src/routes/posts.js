@@ -7,6 +7,7 @@ const { requireOwner } = require('../middleware/auth');
 const { escapeHtml, stripHtml, formatDate, generateId, sanitizeArticleHtml, extractImageRefs } = require('../utils/html');
 const { ENTRY_AVATAR } = require('../utils/avatar');
 const { renderCommentsSection } = require('../utils/comments');
+const { withTransaction } = require('../services/content');
 const imageStore = require('../services/images');
 
 const PAGE_SIZE = 50;
@@ -605,6 +606,7 @@ router.get('/edit/:id', requireOwner, async (req, res) => {
         const bodyContent = `
             <div class="edit-container">
                 <form action="/edit/${entry.id}" method="POST" style="margin:0;">
+                    <input type="hidden" name="_revision" value="${Number(entry.revision) || 1}">
                     <textarea
                         id="edit-box"
                         name="content"
@@ -688,10 +690,41 @@ router.get('/edit/:id', requireOwner, async (req, res) => {
 
 router.post('/edit/:id', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
         const { content } = req.body;
-        await db.run('UPDATE entries SET content = ? WHERE id = ?', [content, req.params.id]);
-        await db.run('UPDATE entries_fts SET content = ? WHERE id = ?', [content, req.params.id]);
+        const expectedRevision = req.body._revision === undefined || req.body._revision === ''
+            ? null
+            : parseInt(req.body._revision, 10);
+
+        const outcome = await withTransaction(async (tx) => {
+            const current = await tx.get('SELECT * FROM entries WHERE id = ?', [req.params.id]);
+            if (!current) return { missing: true };
+            if (expectedRevision !== null && Number.isFinite(expectedRevision)
+                && expectedRevision !== current.revision) {
+                return { conflict: true };
+            }
+            await tx.run(
+                'UPDATE entries SET content = ?, updated_at = ?, revision = revision + 1 WHERE id = ?',
+                [content, Date.now(), req.params.id]
+            );
+            await tx.run('DELETE FROM entries_fts WHERE id = ?', [req.params.id]);
+            await tx.run('INSERT INTO entries_fts (id, content) VALUES (?, ?)', [req.params.id, content]);
+            return {};
+        });
+
+        if (outcome.missing) return res.status(404).send('Post not found.');
+        if (outcome.conflict) {
+            return res.status(409).send(layoutTemplate({
+                title: 'Edit Post',
+                bodyContent: `
+                    <h2 style="font-size:1rem;font-weight:normal;">This post changed elsewhere</h2>
+                    <p class="settings-hint">Your edit was not saved because a newer version exists. Reload the editor to see the latest version.</p>
+                    <p><a href="/edit/${req.params.id}" class="btn">Reload editor</a>
+                    <a href="/post/${req.params.id}" class="back-link" style="margin-left:12px;">view post</a></p>
+                `,
+                isOwner: true,
+                blogTitle: getBlogTitle()
+            }));
+        }
         res.redirect('/post/' + req.params.id);
     } catch (err) {
         res.status(500).send('Error updating post.');
@@ -700,13 +733,17 @@ router.post('/edit/:id', requireOwner, async (req, res) => {
 
 router.post('/add', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
         const id = generateId();
         const content = req.body.content;
         const timestamp = Date.now();
 
-        await db.run('INSERT INTO entries (id, content, timestamp) VALUES (?, ?, ?)', [id, content, timestamp]);
-        await db.run('INSERT INTO entries_fts (id, content) VALUES (?, ?)', [id, content]);
+        await withTransaction(async (tx) => {
+            await tx.run(
+                'INSERT INTO entries (id, content, timestamp, revision, updated_at) VALUES (?, ?, ?, 1, ?)',
+                [id, content, timestamp, Date.now()]
+            );
+            await tx.run('INSERT INTO entries_fts (id, content) VALUES (?, ?)', [id, content]);
+        });
 
         // If the user posted from the /posts page, keep them there. Otherwise
         // fall back to the home page (which may be the posts feed or a custom
@@ -810,12 +847,14 @@ router.post('/api/landing/delete', requireOwner, async (req, res) => {
 
 router.post('/delete/:id', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
-        const entry = await db.get('SELECT content FROM entries WHERE id = ?', [req.params.id]);
-        await db.run('DELETE FROM entries WHERE id = ?', [req.params.id]);
-        await db.run('DELETE FROM entries_fts WHERE id = ?', [req.params.id]);
+        const entry = await withTransaction(async (tx) => {
+            const row = await tx.get('SELECT content FROM entries WHERE id = ?', [req.params.id]);
+            await tx.run('DELETE FROM entries WHERE id = ?', [req.params.id]);
+            await tx.run('DELETE FROM entries_fts WHERE id = ?', [req.params.id]);
+            return row;
+        });
 
-        // Free disk space: purge images that lived only in this post
+        // Free disk space: purge images no longer referenced by any content
         if (entry) await imageStore.gcImageRefs(extractImageRefs(entry.content));
 
         if (req.headers['x-requested-with'] === 'XMLHttpRequest') {

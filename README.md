@@ -157,6 +157,15 @@ Scrawl started as a simple microblog — a single-file scratchpad for quick thou
 - Downloads as a `.md` file named after the blog title
 - Owner-only — accessible from the menu when logged in
 
+### Scoped API for assistants
+
+- Create scoped bearer keys in **Settings → API Keys** (label, explicit permissions, optional expiry, one-time secret, masked list, revoke)
+- Read posts/published articles, keep drafts private, create drafts, make precise edits (including title-only), and publish only through an explicit transition
+- Exact saved article HTML round-trips; supplied HTML uses the same sanitizer plus unsafe-link rejection
+- `If-Match` revisions, required `Idempotency-Key` retries, cursor pagination, structured errors, per-key/IP rate limits and an owner-visible mutation audit
+- Keys grant technical capability only — human approval is still required for publication and edits
+- Full reference: [`docs/API.md`](docs/API.md) · OpenAPI: [`docs/openapi.yaml`](docs/openapi.yaml)
+
 ---
 
 ## Keyboard Shortcuts
@@ -188,6 +197,8 @@ Scrawl started as a simple microblog — a single-file scratchpad for quick thou
 | `/feed/articles` | RSS feed for articles |
 | `/sitemap.xml` | XML sitemap |
 | `/api/posts` | JSON API for all posts |
+| `/api/v1/*` | Scoped bearer API for reads, drafts, edits and approved publishing |
+| `/api/settings/api-keys` | API key management (owner cookie + CSRF) |
 | `/api/export` | Full Markdown export (owner) |
 | `/p/:id` | Custom page (public view) |
 | `/p/:id/edit` | Edit custom page (owner) |
@@ -274,6 +285,12 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 ---
 
 ## Changelog
+
+### Version 4.9.0
+
+#### Added
+
+- **Scoped API for assistants** — owner-created bearer keys in Settings → API Keys with explicit permissions (read posts/articles, private drafts, draft writes, live edits, publish), optional expiry, one-time secret display, masked listing, immediate revocation and a bounded mutation audit. New `/api/v1` endpoints support exact HTML reads, draft-only creation, title/body/date PATCH, explicit publish with a required date choice, posts, cursor pagination, `If-Match` revisions and required idempotency keys. Browser editors now carry revisions and surface conflicts. See `docs/API.md` and `docs/openapi.yaml`.
 
 ### Version 4.8.0
 

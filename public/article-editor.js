@@ -5,6 +5,7 @@
     var editorMode = 'new';
     var editorArticleId = null;
     var editorIsDraft = false;
+    var editorRevision = null;
     var htmlMode = false;
     var htmlTextarea = null;
     var htmlBtn = null;
@@ -951,17 +952,34 @@
         btn.disabled = true;
         var body = { title: title, content: content, status: status };
         if (dateVal) body.date = dateVal;
+        if (editorRevision !== null) body._revision = editorRevision;
         fetch('/articles/' + editorArticleId, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
         })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            if (data.success) window.location.href = '/articles/' + editorArticleId;
-            else { articleSaved = false; alert('Failed to update article.'); btn.disabled = false; btn.textContent = editorIsDraft ? 'Publish' : 'Update'; }
+        .then(function(r) {
+            return r.json().then(function(data) { return { status: r.status, data: data }; });
         })
-        .catch(function() { articleSaved = false; alert('Failed to update article.'); btn.disabled = false; btn.textContent = editorIsDraft ? 'Publish' : 'Update'; });
+        .then(function(result) {
+            var data = result.data;
+            if (data.success) {
+                window.location.href = '/articles/' + editorArticleId;
+            } else if (result.status === 409) {
+                articleSaved = true;
+                window.location.href = '/articles/' + editorArticleId + '?conflict=1';
+            } else {
+                articleSaved = false;
+                btn.disabled = false;
+                btn.textContent = editorIsDraft ? 'Publish' : 'Update';
+                btn.title = data.error || 'Failed to update article.';
+            }
+        })
+        .catch(function() {
+            articleSaved = false;
+            btn.disabled = false;
+            btn.textContent = editorIsDraft ? 'Publish' : 'Update';
+        });
     };
 
     // Init: called by the page with { mode: 'new' } or { mode: 'edit', articleId, isDraft }
@@ -969,6 +987,7 @@
         editorMode = options.mode || 'new';
         editorArticleId = options.articleId || null;
         editorIsDraft = !!options.isDraft;
+        editorRevision = (options.revision === undefined || options.revision === null) ? null : options.revision;
         htmlBtn = document.getElementById('htmlModeBtn');
         // Safety net: if the HTML button is missing from the DOM, create it
         if (!htmlBtn) {

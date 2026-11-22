@@ -1,9 +1,64 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { open } = require('sqlite');
 const sqlite3 = require('sqlite3');
 const { DATA_DIR } = require('./config');
 const { stripHtml } = require('./utils/html');
+
+const DB_ANCHOR_FILE = path.join(DATA_DIR, 'db.anchor');
+const IDEMPOTENCY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const AUDIT_MAX_ROWS = 500;
+
+async function addColumnIfMissing(db, table, column, definition) {
+    const info = await db.all(`PRAGMA table_info(${table})`);
+    if (!info.some((c) => c.name === column)) {
+        await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+}
+
+function readAnchorFile() {
+    try {
+        const value = fs.readFileSync(DB_ANCHOR_FILE, 'utf8').trim();
+        return /^[a-f0-9]{32}$/.test(value) ? value : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function writeAnchorFile(anchor) {
+    fs.writeFileSync(DB_ANCHOR_FILE, anchor, 'utf8');
+}
+
+// Anchor stored in both the DB and a sibling file. If a DB snapshot is
+// restored without the file, the mismatch rotates the anchor, which
+// invalidates stale revisions/ETags from before the restore.
+async function ensureDbAnchor(db) {
+    let anchor = readAnchorFile();
+    const row = await db.get("SELECT value FROM meta WHERE key = 'db_anchor'");
+    if (!anchor && !row) {
+        anchor = crypto.randomBytes(16).toString('hex');
+        writeAnchorFile(anchor);
+        await db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_anchor', ?)", [anchor]);
+        return anchor;
+    }
+    if (!anchor) {
+        anchor = row.value;
+        writeAnchorFile(anchor);
+        return anchor;
+    }
+    if (!row) {
+        await db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('db_anchor', ?)", [anchor]);
+        return anchor;
+    }
+    if (row.value !== anchor) {
+        anchor = crypto.randomBytes(16).toString('hex');
+        writeAnchorFile(anchor);
+        await db.run("UPDATE meta SET value = ? WHERE key = 'db_anchor'", [anchor]);
+        console.log('Database anchor changed — outstanding API revisions invalidated.');
+    }
+    return anchor;
+}
 
 let db;
 
@@ -121,6 +176,71 @@ async function initDatabase() {
         )
     `);
 
+    // --- API support migrations (backward compatible) ---
+    await db.exec(`
+        CREATE TABLE IF NOT EXISTS meta (
+            key TEXT PRIMARY KEY,
+            value TEXT
+        )
+    `);
+
+    await addColumnIfMissing(db, 'entries', 'revision', 'INTEGER NOT NULL DEFAULT 1');
+    await addColumnIfMissing(db, 'entries', 'updated_at', 'INTEGER');
+    await addColumnIfMissing(db, 'articles', 'revision', 'INTEGER NOT NULL DEFAULT 1');
+    await addColumnIfMissing(db, 'articles', 'updated_at', 'INTEGER');
+    await db.run('UPDATE entries SET updated_at = timestamp WHERE updated_at IS NULL');
+    await db.run('UPDATE articles SET updated_at = timestamp WHERE updated_at IS NULL');
+
+    await db.exec(`
+        CREATE TABLE IF NOT EXISTS api_keys (
+            id TEXT PRIMARY KEY,
+            label TEXT NOT NULL,
+            prefix TEXT NOT NULL,
+            secret_hash TEXT NOT NULL,
+            scopes TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            last_used_at INTEGER,
+            expires_at INTEGER,
+            revoked_at INTEGER
+        )
+    `);
+
+    await db.exec(`
+        CREATE TABLE IF NOT EXISTS api_audit (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            key_id TEXT NOT NULL,
+            key_label TEXT NOT NULL,
+            action TEXT NOT NULL,
+            record_type TEXT,
+            record_id TEXT,
+            result INTEGER NOT NULL,
+            created_at INTEGER NOT NULL
+        )
+    `);
+    await db.exec(`CREATE INDEX IF NOT EXISTS idx_api_audit_created ON api_audit (created_at DESC)`);
+
+    await db.exec(`
+        CREATE TABLE IF NOT EXISTS api_idempotency (
+            key_id TEXT NOT NULL,
+            method TEXT NOT NULL,
+            route TEXT NOT NULL,
+            idem_key TEXT NOT NULL,
+            payload_hash TEXT NOT NULL,
+            status INTEGER NOT NULL,
+            response_json TEXT NOT NULL,
+            resource_id TEXT,
+            created_at INTEGER NOT NULL,
+            PRIMARY KEY (key_id, method, route, idem_key)
+        )
+    `);
+
+    await ensureDbAnchor(db);
+
+    // Retention: idempotency results are replayable for 7 days.
+    await db.run('DELETE FROM api_idempotency WHERE created_at < ?', [
+        Date.now() - IDEMPOTENCY_RETENTION_MS
+    ]);
+
     await db.exec(`
     CREATE VIRTUAL TABLE IF NOT EXISTS entries_fts USING fts5(
         id UNINDEXED,
@@ -210,5 +330,8 @@ function getDb() {
 
 module.exports = {
     initDatabase,
-    getDb
+    getDb,
+    DB_ANCHOR_FILE,
+    IDEMPOTENCY_RETENTION_MS,
+    AUDIT_MAX_ROWS
 };

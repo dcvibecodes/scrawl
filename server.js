@@ -15,6 +15,8 @@ const feedsRoutes = require('./src/routes/feeds');
 const settingsRoutes = require('./src/routes/settings');
 const imagesRoutes = require('./src/routes/images');
 const customPagesRoutes = require('./src/routes/customPages');
+const apiV1Routes = require('./src/routes/apiV1');
+const apiKeyRoutes = require('./src/routes/apiKeys');
 const imageStore = require('./src/services/images');
 
 const app = express();
@@ -23,10 +25,15 @@ const PORT = process.env.PORT || 3000;
 // --- Middleware ---
 // Trust the local nginx proxy so rate limiting sees each visitor's real IP
 app.set('trust proxy', '127.0.0.1');
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Bearer-token API: mounted before the global JSON parser because it has its
+// own 1 MB parser and JSON errors. It never reads the owner session cookie.
+app.use('/api/v1', apiV1Routes);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser(getSessionSecret()));
-app.use(express.static(path.join(__dirname, 'public')));
 
 // Make auth status available to all route handlers
 app.use(attachAuthStatus);
@@ -44,6 +51,7 @@ app.use(feedsRoutes);
 app.use(settingsRoutes);
 app.use(imagesRoutes);
 app.use(customPagesRoutes);
+app.use('/api/settings/api-keys', apiKeyRoutes);
 
 // --- Start Server ---
 // Only listen when run directly (not when imported by tests)
