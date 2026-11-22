@@ -286,6 +286,12 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 
 ## Changelog
 
+### Version 4.9.3
+
+#### Changed
+
+- **API-key status badge** — the `active` badge next to a key label now matches the existing `draft`/`pending` badge pattern (1px border, 3px radius, lowercase) instead of looking like a 10px pill. Cache-busted `styles.css?v=35`.
+
 ### Version 4.9.2
 
 #### Fixed
