@@ -286,6 +286,12 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 
 ## Changelog
 
+### Version 4.9.2
+
+#### Fixed
+
+- **API Keys list could stay empty after refresh** — the service worker cached authenticated `GET /api/settings/api-keys` responses with cache-first, so an empty list fetched before creating a key was replayed afterwards. The service worker now bypasses `/api/` entirely, calls `skipWaiting()`/`clients.claim()` on update, and its cache is `scrawl-v34`. Settings also requests the key list with `cache: 'no-store'` and a timestamp query so an old controlling worker cannot replay stale data.
+
 ### Version 4.9.1
 
 #### Fixed / hardened

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scrawl-v33';
+const CACHE_NAME = 'scrawl-v34';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -10,7 +10,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(STATIC_ASSETS);
-    })
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -22,7 +22,7 @@ self.addEventListener('activate', (event) => {
       return Promise.all(
         keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
       );
-    })
+    }).then(() => self.clients.claim())
   );
 });
 
@@ -30,6 +30,14 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   if (request.url.startsWith('http') && !request.url.startsWith(self.location.origin)) return;
+
+  // API responses (including Settings → API Keys and /api/v1) must always hit
+  // the network. Caching them can show stale/empty authenticated data.
+  const url = new URL(request.url);
+  if (url.pathname.startsWith('/api/')) {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   // For navigation requests (HTML pages), use network-first to always show fresh content
   if (request.mode === 'navigate') {

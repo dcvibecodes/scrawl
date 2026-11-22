@@ -166,7 +166,14 @@ test('editor pages use the new asset version and the service worker cache is bum
     const fresh = await agent.get('/articles/new');
     assert.ok(fresh.text.includes('/article-editor.js?v=45'));
     const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v33'/);
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v34'/);
+    assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
+    assert.match(sw, /skipWaiting/);
+    assert.match(sw, /clients\.claim/);
+
+    const settings = await agent.get('/settings');
+    assert.ok(settings.text.includes("cache: 'no-store'"));
+    assert.ok(settings.text.includes('/api/settings/api-keys?t='));
 });
 
 // --- C5: concurrency --------------------------------------------------------

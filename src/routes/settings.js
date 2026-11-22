@@ -873,7 +873,7 @@ router.get('/settings', requireOwner, (req, res) => {
             }).join('');
         }
         function loadApiKeys() {
-            fetch('/api/settings/api-keys', { headers: { 'Accept': 'application/json' } })
+            fetch('/api/settings/api-keys?t=' + Date.now(), { cache: 'no-store', headers: { 'Accept': 'application/json' } })
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data.success) renderApiKeys(data.keys || []);
@@ -883,7 +883,7 @@ router.get('/settings', requireOwner, (req, res) => {
                 var list = document.getElementById('apiKeysList');
                 if (list) list.innerHTML = '<p class="settings-hint" style="color:#d96b6b;">Could not load keys.</p>';
             });
-            fetch('/api/settings/api-keys/audit/recent?limit=8', { headers: { 'Accept': 'application/json' } })
+            fetch('/api/settings/api-keys/audit/recent?limit=8&t=' + Date.now(), { cache: 'no-store', headers: { 'Accept': 'application/json' } })
             .then(function(r) { return r.json(); })
             .then(function(data) { if (data.success) renderApiKeyAudit(data.events || []); })
             .catch(function() {});
