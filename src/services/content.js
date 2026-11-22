@@ -29,16 +29,26 @@ function withWriteLock(fn) {
     return run;
 }
 
+// Single-statement writes must come through here so they cannot interleave
+// with an open BEGIN IMMEDIATE transaction on the shared connection.
+function runWrite(sql, params) {
+    return withWriteLock(() => getDb().run(sql, params));
+}
+
 async function withTransaction(fn) {
     return withWriteLock(async () => {
-        const db = getDb();
-        await db.run('BEGIN IMMEDIATE');
+        const conn = getDb();
+        await conn.run('BEGIN IMMEDIATE');
         try {
-            const result = await fn(db);
-            await db.run('COMMIT');
+            // Test-only hook: lets concurrency tests hold a transaction open
+            // while other writes are attempted.
+            const delay = parseInt(process.env.SCRAWL_TEST_WRITE_DELAY_MS || '0', 10);
+            if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+            const result = await fn(conn);
+            await conn.run('COMMIT');
             return result;
         } catch (err) {
-            try { await db.run('ROLLBACK'); } catch (e) {}
+            try { await conn.run('ROLLBACK'); } catch (e) {}
             throw err;
         }
     });
@@ -250,14 +260,15 @@ async function postView(row, origin, opts) {
 }
 
 // --- Audit -----------------------------------------------------------------
-async function recordAudit(db, entry) {
-    await db.run(
+// Call inside an existing transaction (pass its connection).
+async function recordAudit(conn, entry) {
+    await conn.run(
         `INSERT INTO api_audit (key_id, key_label, action, record_type, record_id, result, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [entry.keyId, entry.keyLabel, entry.action, entry.recordType || null,
             entry.recordId || null, entry.result, Date.now()]
     );
-    await db.run(
+    await conn.run(
         `DELETE FROM api_audit WHERE id NOT IN (
             SELECT id FROM api_audit ORDER BY id DESC LIMIT ?
         )`,
@@ -265,10 +276,18 @@ async function recordAudit(db, entry) {
     );
 }
 
+// Call outside a transaction (for denied/failed authenticated attempts).
+function recordAuditStandalone(entry) {
+    return withWriteLock(async () => {
+        await recordAudit(getDb(), entry);
+    });
+}
+
 module.exports = {
     LIMITS,
     ApiError,
     withWriteLock,
+    runWrite,
     withTransaction,
     parseRfc3339,
     toIso,
@@ -284,5 +303,6 @@ module.exports = {
     canonicalUrl,
     articleView,
     postView,
-    recordAudit
+    recordAudit,
+    recordAuditStandalone
 };

@@ -34,8 +34,8 @@ async function runIdempotentMutation(req, res, handler) {
     const hash = fingerprint(req, req.body);
     const keyId = req.apiKey.id;
 
-    const result = await withTransaction(async (db) => {
-        const existing = await db.get(
+    const result = await withTransaction(async (tx) => {
+        const existing = await tx.get(
             `SELECT payload_hash, status, response_json
              FROM api_idempotency
              WHERE key_id = ? AND method = ? AND route = ? AND idem_key = ?`,
@@ -49,10 +49,10 @@ async function runIdempotentMutation(req, res, handler) {
             return { replay: existing };
         }
 
-        const outcome = await handler(db);
+        const outcome = await handler(tx);
         const status = outcome.status || 200;
         const body = outcome.body;
-        await db.run(
+        await tx.run(
             `INSERT INTO api_idempotency
                 (key_id, method, route, idem_key, payload_hash, status, response_json, resource_id, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,

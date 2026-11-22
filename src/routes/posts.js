@@ -688,18 +688,42 @@ router.get('/edit/:id', requireOwner, async (req, res) => {
     }
 });
 
+function sendPostConflict(res, id, message) {
+    return res.status(409).send(layoutTemplate({
+        title: 'Edit Post',
+        bodyContent: `
+            <h2 style="font-size:1rem;font-weight:normal;">${escapeHtml(message.heading)}</h2>
+            <p class="settings-hint">${escapeHtml(message.body)}</p>
+            <p><a href="/edit/${id}" class="btn">Reload editor</a>
+            <a href="/post/${id}" class="back-link" style="margin-left:12px;">view post</a></p>
+        `,
+        isOwner: true,
+        blogTitle: getBlogTitle()
+    }));
+}
+
 router.post('/edit/:id', requireOwner, async (req, res) => {
     try {
         const { content } = req.body;
-        const expectedRevision = req.body._revision === undefined || req.body._revision === ''
-            ? null
-            : parseInt(req.body._revision, 10);
+        // Browser editors must prove which revision they loaded. Missing,
+        // empty, non-numeric or negative values are treated as a stale page.
+        const revisionRaw = req.body._revision;
+        const expectedRevision = typeof revisionRaw === 'number'
+            ? revisionRaw
+            : (typeof revisionRaw === 'string' && /^\d+$/.test(revisionRaw.trim())
+                ? Number(revisionRaw.trim())
+                : null);
+        if (expectedRevision === null || !Number.isInteger(expectedRevision) || expectedRevision < 1) {
+            return sendPostConflict(res, req.params.id, {
+                heading: 'This page is out of date',
+                body: 'Reload the editor before saving so an older cached page cannot overwrite a newer edit.'
+            });
+        }
 
         const outcome = await withTransaction(async (tx) => {
             const current = await tx.get('SELECT * FROM entries WHERE id = ?', [req.params.id]);
             if (!current) return { missing: true };
-            if (expectedRevision !== null && Number.isFinite(expectedRevision)
-                && expectedRevision !== current.revision) {
+            if (expectedRevision !== current.revision) {
                 return { conflict: true };
             }
             await tx.run(
@@ -713,17 +737,10 @@ router.post('/edit/:id', requireOwner, async (req, res) => {
 
         if (outcome.missing) return res.status(404).send('Post not found.');
         if (outcome.conflict) {
-            return res.status(409).send(layoutTemplate({
-                title: 'Edit Post',
-                bodyContent: `
-                    <h2 style="font-size:1rem;font-weight:normal;">This post changed elsewhere</h2>
-                    <p class="settings-hint">Your edit was not saved because a newer version exists. Reload the editor to see the latest version.</p>
-                    <p><a href="/edit/${req.params.id}" class="btn">Reload editor</a>
-                    <a href="/post/${req.params.id}" class="back-link" style="margin-left:12px;">view post</a></p>
-                `,
-                isOwner: true,
-                blogTitle: getBlogTitle()
-            }));
+            return sendPostConflict(res, req.params.id, {
+                heading: 'This post changed elsewhere',
+                body: 'Your edit was not saved because a newer version exists. Reload the editor to see the latest version.'
+            });
         }
         res.redirect('/post/' + req.params.id);
     } catch (err) {
@@ -788,7 +805,7 @@ router.get('/landing/edit', requireOwner, async (req, res) => {
                 <a href="/" class="back-link" style="margin-left:10px;">cancel</a>
             </div>
         </form>
-        <script src="/article-editor.js?v=44"></script>
+        <script src="/article-editor.js?v=45"></script>
         <script>
         initArticleEditor({ mode: 'landing' });
         function saveLanding() {

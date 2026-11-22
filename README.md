@@ -164,7 +164,7 @@ Scrawl started as a simple microblog — a single-file scratchpad for quick thou
 - Exact saved article HTML round-trips; supplied HTML uses the same sanitizer plus unsafe-link rejection
 - `If-Match` revisions, required `Idempotency-Key` retries, cursor pagination, structured errors, per-key/IP rate limits and an owner-visible mutation audit
 - Keys grant technical capability only — human approval is still required for publication and edits
-- Full reference: [`docs/API.md`](docs/API.md) · OpenAPI: [`docs/openapi.yaml`](docs/openapi.yaml)
+- Full reference: [`docs/API.md`](docs/API.md) · OpenAPI: [`docs/openapi.yaml`](docs/openapi.yaml) · Release checklist: [`docs/RELEASE.md`](docs/RELEASE.md)
 
 ---
 
@@ -285,6 +285,19 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 ---
 
 ## Changelog
+
+### Version 4.9.1
+
+#### Fixed / hardened
+
+- **Stale browser edits cannot bypass revisions** — article PUT and post edit saves now require the integer `_revision` the editor loaded. Missing, empty, non-numeric or negative values return 409 and write nothing, with a clear "out of date, reload" message. Browser creates still do not need a revision.
+- **Editor cache busting** — every `article-editor.js` reference is now `v=45`; the service worker cache is `scrawl-v33` so old cached editors are replaced.
+- **All writes use the serialized SQLite lock** — comments, contact messages, image rows/uploads/deletes and orphan sweeps now go through `runWrite`/`withTransaction`; key `last_used_at` updates are serialized too.
+- **Draft existence hidden on writes** — PATCH/publish of a draft without `articles:drafts:read` now returns 404 like GET; 403 is only used when the key can already see drafts.
+- **Failure audit** — authenticated scope, validation, conflict and idempotency failures are recorded without bodies, titles or secrets; the 500-row cap is unchanged.
+- **Image grace period** — API body edits run the 24-hour orphan sweep instead of hard-deleting freshly removed images. Shared images remain protected.
+- **Explicit status on article updates** — the browser article PUT now rejects a missing status instead of silently publishing.
+- **Release checklist** — added `docs/RELEASE.md` covering cache versions, `SCRAWL_PUBLIC_ORIGIN`, nginx real-IP headers, backups, exact-commit verification and rollback.
 
 ### Version 4.9.0
 

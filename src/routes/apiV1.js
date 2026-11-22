@@ -15,7 +15,8 @@ const {
     configuredOrigin,
     articleView,
     postView,
-    recordAudit
+    recordAudit,
+    recordAuditStandalone
 } = require('../services/content');
 const { generateId, stripHtml, extractImageRefs } = require('../utils/html');
 const imageStore = require('../services/images');
@@ -47,6 +48,30 @@ router.use((err, req, res, next) => {
 });
 
 router.use(authenticateApiKey);
+
+// Give every authenticated request a stable audit action, including requests
+// that fail before a route handler runs its own success audit.
+function auditActionFor(req) {
+    const p = req.path;
+    if (req.method === 'POST' && p === '/articles') return ['article.create_draft', 'article'];
+    if (req.method === 'POST' && /^\/articles\/[^/]+\/publish$/.test(p)) return ['article.publish', 'article'];
+    if (req.method === 'PATCH' && /^\/articles\/[^/]+$/.test(p)) return ['article.patch', 'article'];
+    if (req.method === 'GET' && p === '/articles') return ['articles.list', 'article'];
+    if (req.method === 'GET' && /^\/articles\/[^/]+$/.test(p)) return ['article.read', 'article'];
+    if (req.method === 'POST' && p === '/posts') return ['post.create', 'post'];
+    if (req.method === 'PATCH' && /^\/posts\/[^/]+$/.test(p)) return ['post.patch', 'post'];
+    if (req.method === 'GET' && p === '/posts') return ['posts.list', 'post'];
+    if (req.method === 'GET' && /^\/posts\/[^/]+$/.test(p)) return ['post.read', 'post'];
+    if (req.method === 'GET' && p === '/capabilities') return ['capabilities.read', null];
+    return [req.method.toLowerCase() + ' ' + p, null];
+}
+
+router.use((req, res, next) => {
+    const [action, recordType] = auditActionFor(req);
+    req.apiAuditAction = action;
+    req.apiAuditRecordType = recordType;
+    next();
+});
 
 // --- Helpers ---------------------------------------------------------------
 function parseLimit(raw) {
@@ -121,14 +146,14 @@ function assertArticleRead(req, article) {
     }
 }
 
-async function loadArticle(db, id) {
-    const row = await db.get('SELECT * FROM articles WHERE id = ?', [id]);
+async function loadArticle(conn, id) {
+    const row = await conn.get('SELECT * FROM articles WHERE id = ?', [id]);
     if (!row) throw new ApiError(404, 'not_found', 'Article not found.');
     return row;
 }
 
-async function loadPost(db, id) {
-    const row = await db.get('SELECT * FROM entries WHERE id = ?', [id]);
+async function loadPost(conn, id) {
+    const row = await conn.get('SELECT * FROM entries WHERE id = ?', [id]);
     if (!row) throw new ApiError(404, 'not_found', 'Post not found.');
     return row;
 }
@@ -137,8 +162,8 @@ function setEtag(res, view) {
     if (view && view.etag) res.set('ETag', view.etag);
 }
 
-function audit(req, db, action, recordType, recordId, result) {
-    return recordAudit(db, {
+function audit(req, conn, action, recordType, recordId, result) {
+    return recordAudit(conn, {
         keyId: req.apiKey.id,
         keyLabel: req.apiKey.label,
         action,
@@ -149,17 +174,17 @@ function audit(req, db, action, recordType, recordId, result) {
 }
 
 // Re-index a single article row inside the transaction.
-async function reindexArticle(db, row) {
-    await db.run('DELETE FROM articles_fts WHERE id = ?', [row.id]);
-    await db.run(
+async function reindexArticle(tx, row) {
+    await tx.run('DELETE FROM articles_fts WHERE id = ?', [row.id]);
+    await tx.run(
         'INSERT INTO articles_fts (id, title, content) VALUES (?, ?, ?)',
         [row.id, row.title, stripHtml(row.content)]
     );
 }
 
-async function reindexPost(db, row) {
-    await db.run('DELETE FROM entries_fts WHERE id = ?', [row.id]);
-    await db.run('INSERT INTO entries_fts (id, content) VALUES (?, ?)', [row.id, row.content]);
+async function reindexPost(tx, row) {
+    await tx.run('DELETE FROM entries_fts WHERE id = ?', [row.id]);
+    await tx.run('INSERT INTO entries_fts (id, content) VALUES (?, ?)', [row.id, row.content]);
 }
 
 // --- Capabilities ----------------------------------------------------------
@@ -266,7 +291,7 @@ router.post('/posts', requireScope('posts:publish'), async (req, res) => {
     const timestamp = req.body.timestamp === undefined ? Date.now() : parseRfc3339(req.body.timestamp, 'timestamp');
     const origin = requestOrigin(req);
 
-    await runIdempotentMutation(req, res, async (db) => {
+    await runIdempotentMutation(req, res, async (tx) => {
         const row = {
             id: generateId(),
             content,
@@ -274,12 +299,12 @@ router.post('/posts', requireScope('posts:publish'), async (req, res) => {
             revision: 1,
             updated_at: Date.now()
         };
-        await db.run(
+        await tx.run(
             'INSERT INTO entries (id, content, timestamp, revision, updated_at) VALUES (?, ?, ?, ?, ?)',
             [row.id, row.content, row.timestamp, row.revision, row.updated_at]
         );
-        await reindexPost(db, row);
-        await audit(req, db, 'post.create', 'post', row.id, 201);
+        await reindexPost(tx, row);
+        await audit(req, tx, 'post.create', 'post', row.id, 201);
         return {
             status: 201,
             body: await postView(row, origin, { content: true }),
@@ -301,20 +326,20 @@ router.patch('/posts/:id', requireScope('posts:publish'), async (req, res) => {
         : parseRfc3339(req.body.timestamp, 'timestamp');
     const origin = requestOrigin(req);
 
-    await runIdempotentMutation(req, res, async (db) => {
-        const current = await loadPost(db, req.params.id);
+    await runIdempotentMutation(req, res, async (tx) => {
+        const current = await loadPost(tx, req.params.id);
         await assertIfMatch(req, current);
 
         const content = nextContent === undefined ? current.content : nextContent;
         const timestamp = nextTimestamp === undefined ? current.timestamp : nextTimestamp;
         const updatedAt = Date.now();
-        await db.run(
+        await tx.run(
             'UPDATE entries SET content = ?, timestamp = ?, updated_at = ?, revision = revision + 1 WHERE id = ?',
             [content, timestamp, updatedAt, current.id]
         );
-        const row = await loadPost(db, current.id);
-        if (nextContent !== undefined) await reindexPost(db, row);
-        await audit(req, db, 'post.patch', 'post', row.id, 200);
+        const row = await loadPost(tx, current.id);
+        if (nextContent !== undefined) await reindexPost(tx, row);
+        await audit(req, tx, 'post.patch', 'post', row.id, 200);
         return { status: 200, body: await postView(row, origin, { content: true }) };
     });
 });
@@ -380,7 +405,7 @@ router.post('/articles', requireScope('articles:drafts:write'), async (req, res)
     const timestamp = req.body.timestamp === undefined ? Date.now() : parseRfc3339(req.body.timestamp, 'timestamp');
     const origin = requestOrigin(req);
 
-    await runIdempotentMutation(req, res, async (db) => {
+    await runIdempotentMutation(req, res, async (tx) => {
         const row = {
             id: generateId(),
             title,
@@ -390,13 +415,13 @@ router.post('/articles', requireScope('articles:drafts:write'), async (req, res)
             revision: 1,
             updated_at: Date.now()
         };
-        await db.run(
+        await tx.run(
             `INSERT INTO articles (id, title, content, timestamp, status, revision, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [row.id, row.title, row.content, row.timestamp, row.status, row.revision, row.updated_at]
         );
-        await reindexArticle(db, row);
-        await audit(req, db, 'article.create_draft', 'article', row.id, 201);
+        await reindexArticle(tx, row);
+        await audit(req, tx, 'article.create_draft', 'article', row.id, 201);
         return {
             status: 201,
             body: await articleView(row, origin, { content: true }),
@@ -421,11 +446,16 @@ router.patch('/articles/:id', async (req, res) => {
         : parseRfc3339(req.body.timestamp, 'timestamp');
     const origin = requestOrigin(req);
 
-    await runIdempotentMutation(req, res, async (db) => {
-        const current = await loadArticle(db, req.params.id);
+    await runIdempotentMutation(req, res, async (tx) => {
+        const current = await loadArticle(tx, req.params.id);
+        req.apiAuditRecordId = current.id;
 
-        // Scope is decided from the record's actual status inside the write
-        // transaction so a status race cannot bypass it.
+        // Hide draft existence exactly like GET: a key that cannot see drafts
+        // must get 404, not 403. Only keys that can already see drafts get the
+        // more specific insufficient_scope error.
+        if (current.status === 'draft' && !hasScope(req, 'articles:drafts:read')) {
+            throw new ApiError(404, 'not_found', 'Article not found.');
+        }
         if (current.status === 'draft' && !hasScope(req, 'articles:drafts:write')) {
             throw new ApiError(403, 'insufficient_scope',
                 'Editing drafts requires the articles:drafts:write permission.',
@@ -444,33 +474,35 @@ router.patch('/articles/:id', async (req, res) => {
         const timestamp = nextTimestamp === undefined ? current.timestamp : nextTimestamp;
         const updatedAt = Date.now();
 
-        await db.run(
+        await tx.run(
             `UPDATE articles
              SET title = ?, content = ?, timestamp = ?, updated_at = ?, revision = revision + 1
              WHERE id = ?`,
             [title, content, timestamp, updatedAt, current.id]
         );
-        const row = await loadArticle(db, current.id);
+        const row = await loadArticle(tx, current.id);
         if (nextTitle !== undefined || nextContent !== undefined) {
-            await reindexArticle(db, row);
+            await reindexArticle(tx, row);
         }
 
         const removedImages = nextContent === undefined
             ? []
             : extractImageRefs(current.content).filter((id) => !extractImageRefs(content).includes(id));
 
-        await audit(req, db, 'article.patch', 'article', row.id, 200);
+        await audit(req, tx, 'article.patch', 'article', row.id, 200);
         return {
             status: 200,
             body: await articleView(row, origin, { content: true }),
+            // API clients have no undo history. Do not hard-delete a freshly
+            // removed image: run the same 24h orphan grace sweep used at boot.
             afterCommit: removedImages.length
-                ? () => imageStore.gcImageRefs(removedImages)
+                ? () => imageStore.reconcileOrphans()
                 : undefined
         };
     });
 });
 
-router.post('/articles/:id/publish', requireScope('articles:publish'), async (req, res) => {
+router.post('/articles/:id/publish', async (req, res) => {
     rejectUnknownFields(req.body, ['published_at', 'preserve_date']);
     if (req.body.preserve_date !== undefined && typeof req.body.preserve_date !== 'boolean') {
         throw new ApiError(400, 'validation_error', 'preserve_date must be a boolean.');
@@ -487,13 +519,18 @@ router.post('/articles/:id/publish', requireScope('articles:publish'), async (re
     const publishedAt = hasDate ? parseRfc3339(req.body.published_at, 'published_at') : null;
     const origin = requestOrigin(req);
 
-    await runIdempotentMutation(req, res, async (db) => {
-        const current = await loadArticle(db, req.params.id);
+    await runIdempotentMutation(req, res, async (tx) => {
+        const current = await loadArticle(tx, req.params.id);
+        req.apiAuditRecordId = current.id;
 
+        // Draft existence is hidden (404) unless the key can read drafts.
         if (current.status === 'draft' && !hasScope(req, 'articles:drafts:read')) {
+            throw new ApiError(404, 'not_found', 'Article not found.');
+        }
+        if (!hasScope(req, 'articles:publish')) {
             throw new ApiError(403, 'insufficient_scope',
-                'Publishing a draft requires articles:drafts:read so the result can be verified.',
-                { required_scope: 'articles:drafts:read' });
+                'This API key does not include the articles:publish permission.',
+                { required_scope: 'articles:publish' });
         }
         if (current.status === 'published') {
             throw new ApiError(409, 'already_published', 'This article is already published.');
@@ -502,14 +539,14 @@ router.post('/articles/:id/publish', requireScope('articles:publish'), async (re
         await assertIfMatch(req, current);
 
         const timestamp = preserve ? current.timestamp : publishedAt;
-        await db.run(
+        await tx.run(
             `UPDATE articles
              SET status = 'published', timestamp = ?, updated_at = ?, revision = revision + 1
              WHERE id = ?`,
             [timestamp, Date.now(), current.id]
         );
-        const row = await loadArticle(db, current.id);
-        await audit(req, db, 'article.publish', 'article', row.id, 200);
+        const row = await loadArticle(tx, current.id);
+        await audit(req, tx, 'article.publish', 'article', row.id, 200);
         return { status: 200, body: await articleView(row, origin, { content: true }) };
     });
 });
@@ -519,8 +556,28 @@ router.use((req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'API endpoint not found.' } });
 });
 
-router.use((err, req, res, next) => {
+const AUDITED_FAILURE_STATUSES = new Set([400, 403, 404, 409, 412, 413, 428]);
+
+router.use(async (err, req, res, next) => {
     if (res.headersSent) return next(err);
+    const status = err instanceof ApiError
+        ? err.status
+        : (err && (err.status === 413 || err.type === 'entity.too.large') ? 413 : 500);
+
+    // Record authenticated denials and failures. No bodies, titles or secrets.
+    if (req.apiKey && AUDITED_FAILURE_STATUSES.has(status)) {
+        try {
+            await recordAuditStandalone({
+                keyId: req.apiKey.id,
+                keyLabel: req.apiKey.label,
+                action: req.apiAuditAction || 'api.request',
+                recordType: req.apiAuditRecordType || null,
+                recordId: req.apiAuditRecordId || null,
+                result: status
+            });
+        } catch (e) {}
+    }
+
     if (err instanceof ApiError) {
         return res.status(err.status).json({
             error: {

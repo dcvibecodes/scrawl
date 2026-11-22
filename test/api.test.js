@@ -7,6 +7,7 @@ process.env.SCRAWL_PUBLIC_ORIGIN = 'https://blog.example.com';
 const { app, setupTestDb, cleanupTestData } = require('./helpers');
 const { getDb } = require('../src/db');
 const { resetApiRateLimits } = require('../src/middleware/apiAuth');
+const imageStore = require('../src/services/images');
 
 const ORIGIN = 'https://blog.example.com';
 const OWNER_HOST = 'scrawl.test';
@@ -249,7 +250,9 @@ test('published-edit cannot change status and draft-edit cannot publish', async 
         .set(idem())
         .set('If-Match', draft.etag)
         .send({ title: 'No' });
-    assert.strictEqual(edit.status, 403);
+    // The key cannot read drafts, so draft existence is hidden.
+    assert.strictEqual(edit.status, 404);
+    assert.strictEqual(edit.body.error.code, 'not_found');
 
     const publish = await api(publisher, 'post', '/api/v1/articles/' + draft.id + '/publish')
         .set(idem())
@@ -618,11 +621,18 @@ test('editing one article does not delete an image referenced by another', async
     const stillThere = await db.get('SELECT id FROM images WHERE id = ?', [imageId]);
     assert.ok(stillThere, 'shared image must remain');
 
-    // Cleanup after the second article loses the image.
+    // After the second article loses the image it is still inside the 24h
+    // orphan grace window, so it must not be hard-deleted immediately.
     const changed2 = await api(key, 'patch', '/api/v1/articles/' + other.id)
         .set(idem()).set('If-Match', other.etag)
         .send({ content_html: '<p>No image now either</p>' });
     assert.strictEqual(changed2.status, 200);
+    const stillThere2 = await db.get('SELECT id FROM images WHERE id = ?', [imageId]);
+    assert.ok(stillThere2, 'freshly orphaned image must survive the grace period');
+
+    // The boot/orphan sweep removes it once it is older than the grace period.
+    await db.run('UPDATE images SET created_at = ? WHERE id = ?', [Date.now() - 25 * 60 * 60 * 1000, imageId]);
+    await imageStore.reconcileOrphans();
     const gone = await db.get('SELECT id FROM images WHERE id = ?', [imageId]);
     assert.strictEqual(gone, undefined);
 });

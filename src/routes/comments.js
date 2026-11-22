@@ -6,6 +6,7 @@ const { getBlogTitle, getOwnerName } = require('../config');
 const { requireOwner } = require('../middleware/auth');
 const { checkRateLimit, validateSpamToken, RATE_LIMIT_MAX_COMMENTS } = require('../middleware/rateLimit');
 const { escapeHtml, formatDate, generateId } = require('../utils/html');
+const { runWrite, withTransaction } = require('../services/content');
 
 // Submit a comment (public)
 router.post('/api/comments', async (req, res) => {
@@ -71,7 +72,7 @@ router.post('/api/comments', async (req, res) => {
         // Use the stored owner name for owner comments
         const authorName = req.isOwner ? (getOwnerName() || author.trim()) : author.trim();
 
-        await db.run(
+        await runWrite(
             'INSERT INTO comments (id, article_id, post_id, parent_id, author, content, timestamp, approved, is_owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [id, article_id || null, post_id || null, parent_id || null, authorName, content.trim(), timestamp, approved, isOwnerComment]
         );
@@ -86,8 +87,7 @@ router.post('/api/comments', async (req, res) => {
 // Approve a comment (owner only)
 router.post('/api/comments/:id/approve', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
-        await db.run('UPDATE comments SET approved = 1 WHERE id = ?', [req.params.id]);
+        await runWrite('UPDATE comments SET approved = 1 WHERE id = ?', [req.params.id]);
         res.json({ success: true });
     } catch (err) {
         console.error(err);
@@ -98,20 +98,21 @@ router.post('/api/comments/:id/approve', requireOwner, async (req, res) => {
 // Delete a comment (owner only)
 router.delete('/api/comments/:id', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
-        // Recursively find all descendant comment IDs
-        async function getDescendants(parentId) {
-            const children = await db.all('SELECT id FROM comments WHERE parent_id = ?', [parentId]);
-            let ids = [parentId];
-            for (const child of children) {
-                const childIds = await getDescendants(child.id);
-                ids = ids.concat(childIds);
+        await withTransaction(async (tx) => {
+            // Recursively find all descendant comment IDs
+            async function getDescendants(parentId) {
+                const children = await tx.all('SELECT id FROM comments WHERE parent_id = ?', [parentId]);
+                let ids = [parentId];
+                for (const child of children) {
+                    const childIds = await getDescendants(child.id);
+                    ids = ids.concat(childIds);
+                }
+                return ids;
             }
-            return ids;
-        }
-        const allIds = await getDescendants(req.params.id);
-        const placeholders = allIds.map(() => '?').join(',');
-        await db.run(`DELETE FROM comments WHERE id IN (${placeholders})`, allIds);
+            const allIds = await getDescendants(req.params.id);
+            const placeholders = allIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM comments WHERE id IN (${placeholders})`, allIds);
+        });
         res.json({ success: true });
     } catch (err) {
         console.error(err);

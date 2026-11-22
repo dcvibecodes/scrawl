@@ -6,6 +6,7 @@ const { getBlogTitle, getSettings } = require('../config');
 const { requireOwner } = require('../middleware/auth');
 const { checkRateLimit, generateSpamToken, validateSpamToken, RATE_LIMIT_MAX_CONTACT } = require('../middleware/rateLimit');
 const { escapeHtml, formatDate, generateId } = require('../utils/html');
+const { runWrite } = require('../services/content');
 
 // Contact page
 router.get('/contact', async (req, res) => {
@@ -207,7 +208,7 @@ router.post('/contact', async (req, res) => {
         const id = generateId();
         const timestamp = Date.now();
 
-        await db.run(
+        await runWrite(
             'INSERT INTO messages (id, name, email, subject, content, timestamp) VALUES (?, ?, ?, ?, ?, ?)',
             [id, name.trim(), email ? email.trim() : null, subject ? subject.trim() : null, content.trim(), timestamp]
         );
@@ -228,8 +229,7 @@ router.post('/contact', async (req, res) => {
 
 router.post('/contact/:id/delete', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
-        await db.run('DELETE FROM messages WHERE id = ?', [req.params.id]);
+        await runWrite('DELETE FROM messages WHERE id = ?', [req.params.id]);
 
         if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
             return res.json({ success: true });

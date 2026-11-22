@@ -42,6 +42,11 @@ There is no delete, unpublish, comment, contact, image-upload, custom-page,
 landing-page, settings or account scope. Draft images do **not** make their
 image URL private — uploaded images stay publicly fetchable.
 
+Draft existence is hidden consistently: without `articles:drafts:read`, a draft
+ID returns 404 on reads **and** on PATCH/publish, exactly like a nonexistent ID.
+If the key can read drafts but lacks the required write/publish scope, the
+response is 403 `insufficient_scope`.
+
 ## Endpoints
 
 | Method | Path | Scope | Notes |
@@ -88,6 +93,11 @@ If-Match: "<etag from your last read>"
 The write compares the revision atomically. A stale write returns 412 and
 changes nothing. Re-read, merge, then retry. Browser editors carry the revision
 they loaded and show a conflict notice instead of overwriting a newer API edit.
+Browser edit saves now **require** that revision: missing, empty, non-numeric or
+negative values return 409 and write nothing, with a reload message for an old
+cached editor. Browser creates do not require a revision. The one-click
+unpublish action intentionally does not take a loaded revision, but it bumps the
+revision for API clients.
 
 ### Idempotency
 
@@ -101,6 +111,20 @@ The ledger is scoped to key ID + method + route + payload. Retrying the same
 request with the same key replays the original response. Reusing the key with a
 different payload returns 409. Ledger entries are kept for 7 days. Auth,
 revocation and expiry are checked again before a replay is returned.
+
+### Audit
+
+Successful mutations and authenticated failures (400/403/404/409/412/413/428)
+are recorded in the owner-visible Settings activity list: key label/ID, action,
+record ID when known, HTTP result and time. Request bodies, draft titles and
+secrets are never stored. The table is capped at 500 rows.
+
+### Image cleanup
+
+When an API body edit removes an image reference, Scrawl does **not** hard-delete
+the file. It runs the same 24-hour orphan grace sweep used at boot, and only
+deletes files that are no longer referenced by any post, article, landing page
+or custom page. Shared images are never deleted.
 
 ### Errors
 

@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { getDb } = require('../db');
 const { getSessionSecret } = require('../config');
-const { withWriteLock } = require('./content');
+const { runWrite } = require('./content');
 
 const KEY_PREFIX = 'scr';
 const SECRET_BYTES = 32;
@@ -148,12 +148,11 @@ async function createKey(opts) {
     }
 
     const key = generateKey();
-    const db = getDb();
-    await withWriteLock(() => db.run(
+    await runWrite(
         `INSERT INTO api_keys (id, label, prefix, secret_hash, scopes, created_at, expires_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [key.lookupId, label, key.prefix, key.secretHash, JSON.stringify(scopes), Date.now(), expiresAt]
-    ));
+    );
     return {
         id: key.lookupId,
         label,
@@ -185,10 +184,10 @@ async function revokeKey(id) {
     const row = await db.get('SELECT id, revoked_at FROM api_keys WHERE id = ?', [id]);
     if (!row) return null;
     if (!row.revoked_at) {
-        await withWriteLock(() => db.run(
+        await runWrite(
             'UPDATE api_keys SET revoked_at = ? WHERE id = ?',
             [Date.now(), id]
-        ));
+        );
     }
     return true;
 }
@@ -216,8 +215,7 @@ async function verifyKey(fullKey) {
 }
 
 async function touchKey(id) {
-    const db = getDb();
-    await db.run('UPDATE api_keys SET last_used_at = ? WHERE id = ?', [Date.now(), id]);
+    await runWrite('UPDATE api_keys SET last_used_at = ? WHERE id = ?', [Date.now(), id]);
 }
 
 async function recentAudit(limit) {

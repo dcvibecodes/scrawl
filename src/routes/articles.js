@@ -140,7 +140,7 @@ router.get('/articles/new', requireOwner, (req, res) => {
                 <a href="/articles" class="back-link" style="margin-left:10px;" onclick="if(!confirmCancel())return false;articleSaved=true;">cancel</a>
             </div>
         </form>
-        <script src="/article-editor.js?v=44"></script>
+        <script src="/article-editor.js?v=45"></script>
         <script>initArticleEditor({ mode: 'new' });</script>
     `;
 
@@ -353,7 +353,7 @@ router.get('/articles/:id/edit', requireOwner, async (req, res) => {
                     <a href="/articles/${article.id}" class="back-link" style="margin-left:10px;" onclick="if(!articleSaved&&!confirm('You have unsaved changes. Discard?'))return false;articleSaved=true;">cancel</a>
                 </div>
             </form>
-            <script src="/article-editor.js?v=44"></script>
+            <script src="/article-editor.js?v=45"></script>
             <script>initArticleEditor({ mode: 'edit', articleId: '${article.id}', isDraft: ${isDraft}, revision: ${Number(article.revision) || 1} });</script>
         `;
 
@@ -374,25 +374,44 @@ router.get('/articles/:id/edit', requireOwner, async (req, res) => {
 // Update article (API)
 router.put('/articles/:id', requireOwner, async (req, res) => {
     try {
-        const db = getDb();
         const { title, content, status, date } = req.body;
         if (!title || !content) {
             return res.status(400).json({ success: false, error: 'Title and content required.' });
         }
+        // The browser editor always sends a status; do not silently default to
+        // published on this update route.
+        if (status !== 'draft' && status !== 'published') {
+            return res.status(400).json({
+                success: false,
+                error: 'Status is required (draft or published).'
+            });
+        }
 
-        const expectedRevision = req.body._revision === undefined || req.body._revision === ''
-            ? null
-            : parseInt(req.body._revision, 10);
+        // Browser editors must prove which revision they loaded. Missing,
+        // empty, non-numeric or negative values are treated as a stale page.
+        const revisionRaw = req.body._revision;
+        const expectedRevision = typeof revisionRaw === 'number'
+            ? revisionRaw
+            : (typeof revisionRaw === 'string' && /^\d+$/.test(revisionRaw.trim())
+                ? Number(revisionRaw.trim())
+                : null);
+        if (expectedRevision === null || !Number.isInteger(expectedRevision) || expectedRevision < 1) {
+            return res.status(409).json({
+                success: false,
+                code: 'revision_required',
+                error: 'This page is out of date. Reload the article editor before saving.'
+            });
+        }
+
         const sanitizedContent = sanitizeArticleHtml(content);
-        const articleStatus = status === 'draft' ? 'draft' : 'published';
+        const articleStatus = status;
         const nextTitle = title.trim();
         const timestamp = date ? new Date(date + 'T12:00:00').getTime() : null;
 
         const outcome = await withTransaction(async (tx) => {
             const oldRow = await tx.get('SELECT * FROM articles WHERE id = ?', [req.params.id]);
             if (!oldRow) return { missing: true };
-            if (expectedRevision !== null && Number.isFinite(expectedRevision)
-                && expectedRevision !== oldRow.revision) {
+            if (expectedRevision !== oldRow.revision) {
                 return { conflict: true };
             }
             if (timestamp !== null) {
@@ -468,7 +487,9 @@ router.post('/articles/:id/delete', requireOwner, async (req, res) => {
     }
 });
 
-// Unpublish article (set status to draft)
+// Unpublish article (set status to draft).
+// Intentionally does not take a loaded revision: it is a one-click owner action
+// with no open editor form. It still bumps the revision for API clients.
 router.post('/articles/:id/unpublish', requireOwner, async (req, res) => {
     try {
         await withTransaction(async (tx) => {

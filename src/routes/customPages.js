@@ -49,7 +49,7 @@ router.get('/p/:id/edit', requireOwner, async (req, res) => {
                 <a href="/p/${page.id}" class="back-link" style="margin-left:10px;">cancel</a>
             </div>
         </form>
-        <script src="/article-editor.js?v=44"></script>
+        <script src="/article-editor.js?v=45"></script>
         <script>
         initArticleEditor({ mode: 'landing' });
         function saveCustomPage(){

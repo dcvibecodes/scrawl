@@ -6,7 +6,7 @@ try { sharp = require('sharp'); } catch (e) { sharp = null; console.warn('[image
 const { DATA_DIR } = require('../config');
 const { getDb } = require('../db');
 const { extractImageRefs } = require('../utils/html');
-const { withWriteLock } = require('./content');
+const { withWriteLock, runWrite } = require('./content');
 
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const EXT_BY_MIME = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'jpg', 'image/heif': 'jpg' };
@@ -69,8 +69,7 @@ async function storeImage(file) {
     const filename = `${id}.${ext}`;
     try {
         fs.writeFileSync(path.join(UPLOADS_DIR, filename), out);
-        const db = getDb();
-        await db.run(
+        await runWrite(
             'INSERT INTO images (id, filename, mime, bytes, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [id, filename, `image/${ext === 'jpg' ? 'jpeg' : ext}`, out.length, outMeta.width || null, outMeta.height || null, Date.now()]
         );
@@ -82,15 +81,19 @@ async function storeImage(file) {
     return { id, url: `/images/${filename}`, mime: `image/${ext === 'jpg' ? 'jpeg' : ext}`, bytes: out.length, width: outMeta.width, height: outMeta.height };
 }
 
-// Delete one image: file from disk + row from DB. Missing file is fine.
-async function deleteImageById(id) {
+// Caller must hold the write lock.
+async function deleteImageByIdUnlocked(conn, id) {
     if (!isValidImageId(id)) return false;
-    const db = getDb();
-    const row = await db.get('SELECT filename FROM images WHERE id = ?', [id]);
+    const row = await conn.get('SELECT filename FROM images WHERE id = ?', [id]);
     if (!row) return false;
     try { fs.unlinkSync(path.join(UPLOADS_DIR, row.filename)); } catch (e) {}
-    await db.run('DELETE FROM images WHERE id = ?', [id]);
+    await conn.run('DELETE FROM images WHERE id = ?', [id]);
     return true;
+}
+
+// Delete one image: file from disk + row from DB. Missing file is fine.
+async function deleteImageById(id) {
+    return withWriteLock(() => deleteImageByIdUnlocked(getDb(), id));
 }
 
 // An image may be shared by posts, articles, the landing page and custom
@@ -116,10 +119,11 @@ async function gcImageRefs(refIds) {
     const ids = [...new Set(refIds || [])];
     if (!ids.length) return 0;
     return withWriteLock(async () => {
+        const conn = getDb();
         let removed = 0;
         for (const id of ids) {
             if (await isReferenced(id)) continue;
-            if (await deleteImageById(id)) removed++;
+            if (await deleteImageByIdUnlocked(conn, id)) removed++;
         }
         return removed;
     });
@@ -128,33 +132,35 @@ async function gcImageRefs(refIds) {
 // Boot-time safety net: remove rows whose image is referenced by nothing
 // (deleted content, abandoned draft uploads) after a 24h grace period.
 async function reconcileOrphans() {
-    const db = getDb();
-    const rows = await db.all('SELECT id, filename, created_at FROM images');
-    if (!rows.length) return 0;
+    return withWriteLock(async () => {
+        const conn = getDb();
+        const rows = await conn.all('SELECT id, filename, created_at FROM images');
+        if (!rows.length) return 0;
 
-    const keep = new Set();
-    const addRefs = (html) => extractImageRefs(html).forEach((id) => keep.add(id));
+        const keep = new Set();
+        const addRefs = (html) => extractImageRefs(html).forEach((id) => keep.add(id));
 
-    const entries = await db.all('SELECT content FROM entries');
-    entries.forEach((r) => addRefs(r.content));
-    const articles = await db.all('SELECT content FROM articles');
-    articles.forEach((r) => addRefs(r.content));
-    // settings lives in a flat file, not SQLite
-    const { getSettings } = require('../config');
-    addRefs(getSettings().customLandingContent || '');
-    (getSettings().customPages || []).forEach(function(p){ addRefs(p.content || ''); });
+        const entries = await conn.all('SELECT content FROM entries');
+        entries.forEach((r) => addRefs(r.content));
+        const articles = await conn.all('SELECT content FROM articles');
+        articles.forEach((r) => addRefs(r.content));
+        // settings lives in a flat file, not SQLite
+        const { getSettings } = require('../config');
+        addRefs(getSettings().customLandingContent || '');
+        (getSettings().customPages || []).forEach(function(p){ addRefs(p.content || ''); });
 
-    const cutoff = Date.now() - ORPHAN_GRACE_MS;
-    let removed = 0;
-    for (const row of rows) {
-        if (!keep.has(row.id) && row.created_at < cutoff) {
-            try { fs.unlinkSync(path.join(UPLOADS_DIR, row.filename)); } catch (e) {}
-            await db.run('DELETE FROM images WHERE id = ?', [row.id]);
-            removed++;
+        const cutoff = Date.now() - ORPHAN_GRACE_MS;
+        let removed = 0;
+        for (const row of rows) {
+            if (!keep.has(row.id) && row.created_at < cutoff) {
+                try { fs.unlinkSync(path.join(UPLOADS_DIR, row.filename)); } catch (e) {}
+                await conn.run('DELETE FROM images WHERE id = ?', [row.id]);
+                removed++;
+            }
         }
-    }
-    if (removed) console.log(`Images: purged ${removed} orphaned file(s).`);
-    return removed;
+        if (removed) console.log(`Images: purged ${removed} orphaned file(s).`);
+        return removed;
+    });
 }
 
 module.exports = {
