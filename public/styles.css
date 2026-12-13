@@ -156,7 +156,7 @@ button:hover, .btn:hover { opacity: 0.8; }
 .permalink:hover { color: var(--text-main); }
 .copy-link { color: var(--text-muted); text-decoration: none; font-size: 0.85rem; font-weight: normal; cursor: pointer; transition: color 0.2s ease; }
 .copy-link:hover { color: var(--text-main); }
-button.copy-link, button.article-toggle-options { background: none !important; border: none; padding: 0; margin: 0; font-family: inherit; line-height: inherit; }
+button.copy-link, button.article-toggle-options { background: none !important; border: none; padding: 0; margin: 0; font-family: inherit; font-weight: normal; line-height: inherit; }
 .char-counter { font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; text-align: right; }
 .shortcut-hint { font-size: 0.7rem; color: var(--text-muted); margin-top: 8px; margin-bottom: 10px; }
 @media (max-width: 500px) {
@@ -535,7 +535,7 @@ font-weight: normal;
 .discard-bar .discard-bar-leave:hover { color: var(--danger-hover); }
 
 /* Figure remove control (button reset so it stays a quiet overlay) */
-button.figure-delete { background: rgba(0,0,0,0.55) !important; border: none; padding: 0; margin: 0; font-family: inherit; }
+button.figure-delete { background: rgba(0,0,0,0.55) !important; border: none; padding: 0; margin: 0; font-family: inherit; font-weight: normal; }
 
 /* Settings/diagnostic status text */
 .settings-status.is-error, .inline-status.is-error { color: var(--danger); }

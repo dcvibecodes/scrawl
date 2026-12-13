@@ -303,7 +303,7 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
-- Cache busting: `styles.css?v=36`, `article-editor.js?v=46`, service worker `scrawl-v35`.
+- Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
 
 ### Version 4.9.3
 
