@@ -60,13 +60,13 @@ function renderCommentsSection({ targetId, targetType, comments, isOwner, ownerN
                     <input type="text" id="commentWebsite" autocomplete="off" tabindex="-1" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
                     <input type="hidden" id="commentToken" value="${generateSpamToken()}">
                     <div class="comment-form-row">
-                        <textarea id="commentContent" placeholder="Write a comment..." class="comment-textarea"></textarea>
+                        <textarea id="commentContent" placeholder="Write a comment..." class="comment-textarea" maxlength="2000"></textarea>
                     </div>
                     <div class="char-counter" id="comment-char-counter">0 words &middot; 0 characters</div>
-                    ${isOwner ? '' : '<div class="comment-hint" style="font-size:0.7rem;color:var(--text-muted);opacity:0.5;margin-bottom:10px;">Comments cannot be edited after posting.</div>'}
+                    ${isOwner ? '' : '<div class="comment-hint" style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px;">Comments cannot be edited after posting.</div>'}
                     <div class="comment-form-row" style="display:flex;gap:15px;align-items:baseline;">
                         <button type="button" class="comment-submit-btn" id="mainSubmitBtn" onclick="submitComment(null)">Post</button>
-                        <span class="comment-status" id="commentStatus"></span>
+                        <span class="comment-status" id="commentStatus" role="status" aria-live="polite"></span>
                     </div>
                 </div>
                 <div class="comments-thread" id="commentsThread">
@@ -114,17 +114,17 @@ function renderCommentsSection({ targetId, targetType, comments, isOwner, ownerN
             var container = document.getElementById('reply-form-' + parentId);
             var saved = ${isOwner && ownerName ? JSON.stringify(ownerName) : "localStorage.getItem('scrawl_discuss_as') || ''"};
             var readonlyAttr = ${isOwner && ownerName ? "'readonly style=\"opacity:0.6;cursor:default;\"'" : "''"};
-            var hint = ${isOwner ? "''" : "'<div style=\"font-size:0.7rem;color:var(--text-muted);opacity:0.5;margin-bottom:10px;\">Comments cannot be edited after posting.</div>'"};
+            var hint = ${isOwner ? "''" : "'<div style=\"font-size:0.7rem;color:var(--text-muted);margin-bottom:10px;\">Comments cannot be edited after posting.</div>'"};
             container.innerHTML = '<div class="comment-form-wrapper reply-form">' +
                 '<div class="comment-form-row"><input type="text" class="comment-author-input reply-author" placeholder="Your name" value="' + escapeAttr(saved) + '" ' + readonlyAttr + ' autocomplete="off"></div>' +
                 '<input type="text" class="reply-website" autocomplete="off" tabindex="-1" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">' +
-                '<div class="comment-form-row"><textarea class="comment-textarea reply-content" placeholder="Write a reply..."></textarea></div>' +
+                '<div class="comment-form-row"><textarea class="comment-textarea reply-content" placeholder="Write a reply..." maxlength="2000"></textarea></div>' +
                 '<div class="char-counter reply-char-counter">0 words \\u00b7 0/2000 characters</div>' +
                 hint +
                 '<div class="comment-form-row" style="display:flex;gap:15px;align-items:baseline;">' +
                 '<button type="button" class="comment-submit-btn reply-submit-btn" onclick="submitComment(' + "'" + parentId + "'" + ')">Post</button>' +
                 '<a href="#" class="comment-action-link comment-cancel-link" onclick="cancelReply(' + "'" + parentId + "'" + ');return false;">cancel</a>' +
-                '<span class="comment-status reply-status"></span></div></div>';
+                '<span class="comment-status reply-status" role="status" aria-live="polite"></span></div></div>';
             container.style.display = 'block';
             var replyBox = container.querySelector('.reply-content');
             var replyCounter = container.querySelector('.reply-char-counter');
@@ -166,14 +166,16 @@ function renderCommentsSection({ targetId, targetType, comments, isOwner, ownerN
                 honeypot = document.getElementById('commentWebsite') ? document.getElementById('commentWebsite').value : '';
             }
 
-            if (!author) { statusEl.textContent = 'Please enter your name.'; statusEl.style.color = '#d96b6b'; var s=statusEl;setTimeout(function(){s.textContent='';},2000); return; }
-            if (!content) { statusEl.textContent = 'Please write a comment.'; statusEl.style.color = '#d96b6b'; var s=statusEl;setTimeout(function(){s.textContent='';},2000); return; }
+            if (!author) { statusEl.textContent = 'Please enter your name.'; statusEl.classList.add('is-error'); return; }
+            if (!content) { statusEl.textContent = 'Please write a comment.'; statusEl.classList.add('is-error'); return; }
 
             ${isOwner ? '' : "localStorage.setItem('scrawl_discuss_as', author);"}
 
             var originalText = btn.textContent;
             btn.textContent = 'Posting...';
+            btn.disabled = true;
             statusEl.textContent = '';
+            statusEl.classList.remove('is-error');
 
             fetch('/api/comments', {
                 method: 'POST',
@@ -194,8 +196,9 @@ function renderCommentsSection({ targetId, targetType, comments, isOwner, ownerN
                     window.location.reload();
                     ` : `
                     statusEl.textContent = 'Your comment will be reviewed by the owner before publishing.';
-                    statusEl.style.color = 'var(--text-muted)';
+                    statusEl.classList.remove('is-error');
                     btn.textContent = originalText;
+                    btn.disabled = false;
                     if (parentId) {
                         var container = document.getElementById('reply-form-' + parentId);
                         container.querySelector('.reply-content').value = '';
@@ -209,14 +212,16 @@ function renderCommentsSection({ targetId, targetType, comments, isOwner, ownerN
                     `}
                 } else {
                     statusEl.textContent = data.error || 'Failed to post comment.';
-                    statusEl.style.color = '#d96b6b';
+                    statusEl.classList.add('is-error');
                     btn.textContent = originalText;
+                    btn.disabled = false;
                 }
             })
             .catch(function() {
                 statusEl.textContent = 'Failed to post comment.';
-                statusEl.style.color = '#d96b6b';
+                statusEl.classList.add('is-error');
                 btn.textContent = originalText;
+                btn.disabled = false;
             });
         }
 

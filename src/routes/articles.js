@@ -45,10 +45,10 @@ router.get('/articles', async (req, res) => {
                         <div class="article-list-actions">
                             <a href="/articles/${article.id}/edit" class="edit-link">edit</a>
                             ${article.status === 'published' ? `<form action="/articles/${article.id}/unpublish" method="POST" style="background:none;padding:0;margin:0;display:inline;" onsubmit="return handleUnpublish(this)">
-                                <button type="submit" class="unpublish-btn">unpublish</button>
+                                <button type="submit" class="unpublish-btn">unpublish</button><span class="inline-status" data-inline-status role="status" aria-live="polite"></span>
                             </form>` : ''}
                             <form action="/articles/${article.id}/delete" method="POST" style="background:none;padding:0;margin:0;display:inline;" onsubmit="return handleDelete(this)">
-                                <button type="submit" class="delete-btn">delete</button>
+                                <button type="submit" class="delete-btn">delete</button><span class="inline-status" data-inline-status role="status" aria-live="polite"></span>
                             </form>
                         </div>
                     ` : '';
@@ -79,7 +79,7 @@ router.get('/articles', async (req, res) => {
                 <span class="article-list-separator">&middot;</span>
                 <a href="/articles?filter=drafts" class="article-filter-link${filter === 'drafts' ? ' active' : ''}">drafts</a>
                 <span style="flex:1;"></span>
-                <span class="article-toggle-options" id="toggleOptions" onclick="toggleArticleOptions()">show options</span>
+                <button type="button" class="article-toggle-options" id="toggleOptions" aria-expanded="false" onclick="toggleArticleOptions(this)">show options</button>
             </div>
         ` : '';
 
@@ -87,7 +87,7 @@ router.get('/articles', async (req, res) => {
             ${newArticleBtn}
             ${filterBar}
             ${listHTML}
-            ${req.isOwner ? '<script>function toggleArticleOptions(){var els=document.querySelectorAll(".article-list-actions");var items=document.querySelectorAll(".article-list-item");var btn=document.getElementById("toggleOptions");var showing=btn.textContent==="hide options";els.forEach(function(el){if(showing)el.classList.remove("visible");else el.classList.add("visible")});items.forEach(function(el){if(showing)el.classList.remove("options-visible");else el.classList.add("options-visible")});btn.textContent=showing?"show options":"hide options"}</script>' : ''}
+            ${req.isOwner ? '<script>function toggleArticleOptions(btn){var els=document.querySelectorAll(".article-list-actions");var items=document.querySelectorAll(".article-list-item");if(!btn)btn=document.getElementById("toggleOptions");var showing=btn.textContent==="hide options";els.forEach(function(el){if(showing)el.classList.remove("visible");else el.classList.add("visible")});items.forEach(function(el){if(showing)el.classList.remove("options-visible");else el.classList.add("options-visible")});btn.textContent=showing?"show options":"hide options";btn.setAttribute("aria-expanded",showing?"false":"true")}</script>' : ''}
         `;
 
         res.send(layoutTemplate({
@@ -110,9 +110,9 @@ router.get('/articles/new', requireOwner, (req, res) => {
     const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
     const bodyContent = `
         <form id="articleForm" style="margin:0;">
-            <input type="text" id="article-title" name="title" placeholder="Article title" required style="font-size:1.2rem;font-weight:600;margin-bottom:10px;">
+            <input type="text" id="article-title" name="title" placeholder="Article title" aria-label="Article title" required style="font-size:1.2rem;font-weight:600;margin-bottom:10px;">
             <div style="margin-bottom:10px;">
-                <input type="date" id="article-date" value="${today}" style="padding:8px 0;background:var(--bg-body);color:var(--text-main);border:none;border-bottom:1px solid var(--separator-color);font-family:inherit;font-size:0.85rem;outline:none;">
+                <input type="date" id="article-date" aria-label="Article date" value="${today}" style="padding:8px 0;background:var(--bg-body);color:var(--text-main);border:none;border-bottom:1px solid var(--separator-color);font-family:inherit;font-size:0.85rem;">
             </div>
             <div class="article-editor-toolbar">
                 <button type="button" data-cmd="bold" onclick="execCmd('bold')" title="Bold (Ctrl+B)"><b>B</b></button>
@@ -134,13 +134,14 @@ router.get('/articles/new', requireOwner, (req, res) => {
             <div id="article-content" class="article-content-editor" contenteditable="true" data-placeholder="Write your article..."></div>
             <div class="editor-hint">Enter = new paragraph · Shift+Enter or ↵ button = line break · Tab = indent list item · Image button, drag-drop, or paste inserts a picture</div>
             <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
-            <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;">
-                <button type="button" onclick="submitArticle('published')">Publish</button>
-                <button type="button" onclick="submitArticle('draft')" style="background:var(--separator-color);color:var(--text-main);">Save as draft</button>
-                <a href="/articles" class="back-link" style="margin-left:10px;" onclick="if(!confirmCancel())return false;articleSaved=true;">cancel</a>
+            <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
+                <button type="button" onclick="submitArticle('published', this)">Publish</button>
+                <button type="button" onclick="submitArticle('draft', this)" style="background:var(--separator-color);color:var(--text-main);">Save as draft</button>
+                <a href="/articles" class="back-link" style="margin-left:10px;">cancel</a>
+                <span class="inline-status" id="articleSaveStatus" role="status" aria-live="polite"></span>
             </div>
         </form>
-        <script src="/article-editor.js?v=45"></script>
+        <script src="/article-editor.js?v=46"></script>
         <script>initArticleEditor({ mode: 'new' });</script>
     `;
 
@@ -226,7 +227,7 @@ router.get('/articles/:id', async (req, res) => {
         const ownerActions = req.isOwner ? `
             <a href="/articles/${article.id}/edit" class="edit-link">edit</a>
             <form action="/articles/${article.id}/delete" method="POST" style="background:none;padding:0;margin:0;display:inline;" onsubmit="return handleDelete(this)">
-                <button type="submit" class="delete-btn">delete</button>
+                <button type="submit" class="delete-btn">delete</button><span class="inline-status" data-inline-status role="status" aria-live="polite"></span>
             </form>
         ` : '';
 
@@ -242,8 +243,8 @@ router.get('/articles/:id', async (req, res) => {
                 <div class="article-body">${article.content}</div>
                 <div class="actions" style="margin-top:20px;">
                     <a href="/articles/${article.id}" class="permalink" title="Permalink">#</a>
-                    <span class="copy-link" onclick="copyArticleText(this)">copy text</span>
-                    <span class="copy-link" onclick="copyArticleLink(this)">copy link</span>
+                    <button type="button" class="copy-link" onclick="copyArticleText(this)">copy text</button>
+                    <button type="button" class="copy-link" onclick="copyArticleLink(this)">copy link</button>
                     <button type="button" class="share-btn" onclick="shareArticle()">share</button>
                     ${ownerActions}
                 </div>
@@ -253,25 +254,22 @@ router.get('/articles/:id', async (req, res) => {
 
             <p style="margin-top:30px;"><a href="/articles" class="back-link">&larr; back to articles</a></p>
             <script>
-            function copyArticleText(el) {
-                var body = document.querySelector('.article-body');
-                var text = body ? body.innerText : '';
-                navigator.clipboard.writeText(text).then(function() {
+            function copyWithFeedback(el, value) {
+                if (!el.dataset.idleLabel) el.dataset.idleLabel = el.textContent;
+                navigator.clipboard.writeText(value).then(function() {
                     el.textContent = 'copied';
-                    setTimeout(function() { el.textContent = 'copy text'; }, 2000);
+                    setTimeout(function() { el.textContent = el.dataset.idleLabel; }, 2000);
                 }).catch(function() {
                     el.textContent = 'failed';
-                    setTimeout(function() { el.textContent = 'copy text'; }, 2000);
+                    setTimeout(function() { el.textContent = el.dataset.idleLabel; }, 2000);
                 });
             }
+            function copyArticleText(el) {
+                var body = document.querySelector('.article-body');
+                copyWithFeedback(el, body ? body.innerText : '');
+            }
             function copyArticleLink(el) {
-                navigator.clipboard.writeText(window.location.href).then(function() {
-                    el.textContent = 'copied';
-                    setTimeout(function() { el.textContent = 'copy link'; }, 2000);
-                }).catch(function() {
-                    el.textContent = 'failed';
-                    setTimeout(function() { el.textContent = 'copy link'; }, 2000);
-                });
+                copyWithFeedback(el, window.location.href);
             }
             function shareArticle() {
                 if (navigator.share) {
@@ -321,9 +319,9 @@ router.get('/articles/:id/edit', requireOwner, async (req, res) => {
 
         const bodyContent = `
             <form id="articleForm" style="margin:0;">
-                <input type="text" id="article-title" name="title" placeholder="Article title" required value="${escapeHtml(article.title)}" style="font-size:1.2rem;font-weight:600;margin-bottom:10px;">
+                <input type="text" id="article-title" name="title" placeholder="Article title" aria-label="Article title" required value="${escapeHtml(article.title)}" style="font-size:1.2rem;font-weight:600;margin-bottom:10px;">
                 <div style="margin-bottom:10px;">
-                    <input type="date" id="article-date" value="${articleDate}" style="padding:8px 0;background:var(--bg-body);color:var(--text-main);border:none;border-bottom:1px solid var(--separator-color);font-family:inherit;font-size:0.85rem;outline:none;">
+                    <input type="date" id="article-date" aria-label="Article date" value="${articleDate}" style="padding:8px 0;background:var(--bg-body);color:var(--text-main);border:none;border-bottom:1px solid var(--separator-color);font-family:inherit;font-size:0.85rem;">
                 </div>
                 <div class="article-editor-toolbar">
                     <button type="button" data-cmd="bold" onclick="execCmd('bold')" title="Bold (Ctrl+B)"><b>B</b></button>
@@ -345,15 +343,16 @@ router.get('/articles/:id/edit', requireOwner, async (req, res) => {
             <div id="article-content" class="article-content-editor" contenteditable="true" data-placeholder="Write your article...">${article.content}</div>
                 <div class="editor-hint">Enter = new paragraph · Shift+Enter or ↵ button = line break · Tab = indent list item · Image button, drag-drop, or paste inserts a picture</div>
                 <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
-                <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;">
-                    <button type="button" onclick="updateArticle('published')">
+                <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
+                    <button type="button" onclick="updateArticle('published', this)">
                         ${isDraft ? 'Publish' : 'Update'}
                     </button>
-                    ${isDraft ? '<button type="button" onclick="updateArticle(\'draft\')" style="background:var(--separator-color);color:var(--text-main);">Save draft</button>' : ''}
-                    <a href="/articles/${article.id}" class="back-link" style="margin-left:10px;" onclick="if(!articleSaved&&!confirm('You have unsaved changes. Discard?'))return false;articleSaved=true;">cancel</a>
+                    ${isDraft ? '<button type="button" onclick="updateArticle(\'draft\', this)" style="background:var(--separator-color);color:var(--text-main);">Save draft</button>' : ''}
+                    <a href="/articles/${article.id}" class="back-link" style="margin-left:10px;">cancel</a>
+                    <span class="inline-status" id="articleSaveStatus" role="status" aria-live="polite"></span>
                 </div>
             </form>
-            <script src="/article-editor.js?v=45"></script>
+            <script src="/article-editor.js?v=46"></script>
             <script>initArticleEditor({ mode: 'edit', articleId: '${article.id}', isDraft: ${isDraft}, revision: ${Number(article.revision) || 1} });</script>
         `;
 

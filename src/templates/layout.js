@@ -66,7 +66,7 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
-    <link rel="stylesheet" href="/styles.css?v=35">
+    <link rel="stylesheet" href="/styles.css?v=36">
     <script>(function(){var t=localStorage.getItem('theme');var b='${escapeHtml(lightThemeBg)}';if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');document.documentElement.style.backgroundColor='#000000';}else{document.documentElement.style.backgroundColor=b;}})()</script>
 </head>
 <body>
@@ -157,15 +157,15 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
             </button>
         </div>
         <div class="search-bar-overlay" id="searchBarOverlay">
-            <input type="text" id="search-field" placeholder="Search posts and articles..." value="${escapeHtml(searchQuery || '')}" autocomplete="off">
-            <button type="button" class="search-bar-close" id="searchCloseBtn">&times;</button>
+            <input type="text" id="search-field" aria-label="Search posts and articles" placeholder="Search posts and articles..." value="${escapeHtml(searchQuery || '')}" autocomplete="off">
+            <button type="button" class="search-bar-close" id="searchCloseBtn" aria-label="Close search" title="Close search">&times;</button>
         </div>
     </header>
 
     <!-- Mobile menu drawer -->
     <div class="mobile-menu-backdrop" id="mobileMenuBackdrop"></div>
     <div class="mobile-menu" id="mobileMenu">
-        <button type="button" class="mobile-menu-close" id="mobileMenuClose">&times;</button>
+        <button type="button" class="mobile-menu-close" id="mobileMenuClose" aria-label="Close menu" title="Close menu">&times;</button>
         <a href="/">home</a>
         ${customPageLinks}
         ${showArticles ? '<a href="/articles" data-menu="articles">articles</a>' : ''}

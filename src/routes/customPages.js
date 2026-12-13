@@ -20,7 +20,7 @@ router.get('/p/:id/edit', requireOwner, async (req, res) => {
     const content = page.content || '';
     const bodyContent = `
         <div style="margin-bottom:12px;">
-            <label style="display:block;font-size:0.85rem;color:var(--text-muted);margin-bottom:4px;">Page name — appears in the menu (shown lowercased)</label>
+            <label for="customPageName" style="display:block;font-size:0.85rem;color:var(--text-muted);margin-bottom:4px;">Page name — appears in the menu (shown lowercased)</label>
             <input type="text" id="customPageName" value="${safeName}" maxlength="50" placeholder="e.g. About" class="comment-author-input" style="max-width:100%;">
         </div>
         <form id="articleForm" style="margin:0;">
@@ -44,22 +44,24 @@ router.get('/p/:id/edit', requireOwner, async (req, res) => {
             <div id="article-content" class="article-content-editor" contenteditable="true" data-placeholder="Write your page content...">${content}</div>
             <div class="editor-hint">Enter = new paragraph · Shift+Enter or ↵ button = line break · Tab = indent list item · Image button, drag-drop, or paste inserts a picture</div>
             <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
-            <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;">
-                <button type="button" onclick="saveCustomPage()">Save</button>
+            <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
+                <button type="button" onclick="saveCustomPage(this)">Save</button>
                 <a href="/p/${page.id}" class="back-link" style="margin-left:10px;">cancel</a>
+                <span class="inline-status" id="articleSaveStatus" role="status" aria-live="polite"></span>
             </div>
         </form>
-        <script src="/article-editor.js?v=45"></script>
+        <script src="/article-editor.js?v=46"></script>
         <script>
         initArticleEditor({ mode: 'landing' });
-        function saveCustomPage(){
+        function saveCustomPage(btn){
             var nameEl = document.getElementById('customPageName');
             var name = nameEl ? nameEl.value.trim() : '';
-            if (!name) { alert('Name is required.'); if(nameEl) nameEl.focus(); return; }
-            if (typeof uploadsInFlight !== 'undefined' && uploadsInFlight > 0) { alert('Please wait for image upload to finish.'); return; }
-            var btn = document.querySelector('.publish-row button');
+            if (!name) { setEditorStatus('A page name is required.', true); if(nameEl) nameEl.focus(); return; }
+            if (typeof uploadsInFlight !== 'undefined' && uploadsInFlight > 0) { setEditorStatus('Please wait for the image upload to finish.', true); return; }
+            var original = btn ? btn.textContent : 'Save';
             var content = getContent();
-            btn.textContent = 'Saving...'; btn.disabled = true;
+            if (btn) { btn.textContent = 'Saving...'; btn.disabled = true; }
+            setEditorStatus('');
             fetch('/api/custom-pages/${page.id}', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -67,10 +69,16 @@ router.get('/p/:id/edit', requireOwner, async (req, res) => {
             })
             .then(function(r){ return r.json(); })
             .then(function(data){
-                if(data.success) window.location.href = '/p/${page.id}';
-                else { btn.textContent='Save'; btn.disabled=false; alert(data.error || 'Failed to save.'); }
+                if(data.success) { markEditorSaved(); window.location.href = '/p/${page.id}'; }
+                else {
+                    if (btn) { btn.textContent = original; btn.disabled = false; }
+                    setEditorStatus(data.error || 'Could not save. Please try again.', true);
+                }
             })
-            .catch(function(){ btn.textContent='Save'; btn.disabled=false; alert('Failed to save.'); });
+            .catch(function(){
+                if (btn) { btn.textContent = original; btn.disabled = false; }
+                setEditorStatus('Could not save. Check your connection and try again.', true);
+            });
         }
         </script>
     `;
@@ -96,6 +104,7 @@ router.get('/p/:id', async (req, res) => {
                 <div class="actions" style="margin-top:20px;">
                     <a href="/p/${page.id}/edit" class="edit-link">edit</a>
                     <a href="#" class="delete-btn" onclick="deleteCustomPageContent(this);return false;">delete</a>
+                    <span class="inline-status" id="customPageStatus" role="status" aria-live="polite"></span>
                 </div>
             ` : '';
         bodyContent = `
@@ -106,12 +115,18 @@ router.get('/p/:id', async (req, res) => {
                 ${req.isOwner ? `
                 <script>
                 function deleteCustomPageContent(el) {
+                    function fail() {
+                        el.textContent = 'delete';
+                        el.dataset.confirming = '';
+                        var status = document.getElementById('customPageStatus');
+                        if (status) { status.textContent = 'Could not delete. Please try again.'; status.classList.add('is-error'); }
+                    }
                     if (el.dataset.confirming === 'true') {
                         el.textContent = 'deleting...';
                         fetch('/api/custom-pages/${page.id}/content', { method: 'DELETE' })
                         .then(function(r){ return r.json(); })
-                        .then(function(data){ if(data.success) window.location.reload(); else { el.textContent='delete'; el.dataset.confirming=''; } })
-                        .catch(function(){ el.textContent='delete'; el.dataset.confirming=''; });
+                        .then(function(data){ if(data.success) window.location.reload(); else { fail(); } })
+                        .catch(function(){ fail(); });
                         return;
                     }
                     el.textContent = 'confirm?';

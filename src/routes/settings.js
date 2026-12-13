@@ -40,8 +40,6 @@ router.get('/settings', requireOwner, (req, res) => {
                         <span class="settings-desc">A single landing page of your own content, shown as your home page.</span>
                     </label>
                 </div>
-                <button type="button" class="comment-submit-btn" onclick="saveSettings(event)">Save</button>
-                <span class="settings-status" id="landingStatus"></span>
             </div>
 
             <!-- Owner Home -->
@@ -65,8 +63,6 @@ router.get('/settings', requireOwner, (req, res) => {
                         <span class="settings-desc">Land directly on your articles list, ready to write.</span>
                     </label>
                 </div>
-                <button type="button" class="comment-submit-btn" onclick="saveSettings(event)">Save</button>
-                <span class="settings-status" id="ownerHomeStatus"></span>
             </div>
 
             <!-- Content -->
@@ -85,8 +81,6 @@ router.get('/settings', requireOwner, (req, res) => {
                         <span class="settings-desc">Show your long-form articles. Disabling hides articles from the menu and home page.</span>
                     </label>
                 </div>
-                <button type="button" class="comment-submit-btn" onclick="saveSettings(event)">Save</button>
-                <span class="settings-status" id="contentStatus"></span>
             </div>
 
             <!-- Features -->
@@ -110,8 +104,11 @@ router.get('/settings', requireOwner, (req, res) => {
                         <span class="settings-desc">Show your contact page so visitors can send you messages. Disabling hides it from the menu (messages are never deleted).</span>
                     </label>
                 </div>
-                <button type="button" class="comment-submit-btn" onclick="saveSettings(event)">Save</button>
-                <span class="settings-status" id="featuresStatus"></span>
+                <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:15px;">
+                    <button type="button" class="comment-submit-btn" onclick="savePreferences(event)">Save preferences</button>
+                    <span class="settings-status" id="preferencesStatus" role="status" aria-live="polite"></span>
+                </div>
+                <p class="settings-hint" style="margin:8px 0 0;">These four sections save together.</p>
             </div>
 
             <!-- Custom Pages -->
@@ -128,7 +125,7 @@ router.get('/settings', requireOwner, (req, res) => {
                         <button type="button" class="comment-submit-btn" id="addCustomPageBtn" onclick="addCustomPage()">Add page</button>
                         <span style="position:relative;display:inline-flex;">
                             <button type="button" class="comment-submit-btn" id="saveCustomPagesBtn" onclick="saveCustomPages(event)">Save</button>
-                            <span class="settings-status" id="customPagesStatus" style="position:absolute;left:100%;top:50%;transform:translateY(-50%);white-space:nowrap;pointer-events:none;"></span>
+                            <span class="settings-status" role="status" aria-live="polite" id="customPagesStatus" style="position:absolute;left:100%;top:50%;transform:translateY(-50%);white-space:nowrap;pointer-events:none;"></span>
                         </span>
                     </div>
                 </div>
@@ -165,7 +162,7 @@ router.get('/settings', requireOwner, (req, res) => {
                     </label>
                 </div>
                 <button type="button" class="comment-submit-btn" onclick="saveTheme()">Save</button>
-                <span class="settings-status" id="themeStatus"></span>
+                <span class="settings-status" id="themeStatus" role="status" aria-live="polite"></span>
             </div>
 
             <!-- Edit Title -->
@@ -174,7 +171,7 @@ router.get('/settings', requireOwner, (req, res) => {
                 <p class="settings-hint">The title shown at the top of your site and in the browser tab.</p>
                 <input type="text" id="settingsTitle" value="${escapeHtml(blogTitle)}" class="comment-author-input" style="max-width:100%;">
                 <button type="button" class="comment-submit-btn" onclick="saveTitle()">Save</button>
-                <span class="settings-status" id="titleStatus"></span>
+                <span class="settings-status" id="titleStatus" role="status" aria-live="polite"></span>
             </div>
 
             <!-- Account -->
@@ -183,7 +180,44 @@ router.get('/settings', requireOwner, (req, res) => {
                 <p class="settings-hint">${ownerUser ? `Your login username is <b>${escapeHtml(ownerUser)}</b>. ` : 'No username yet — '}logging in requires this username and your password${ownerUser ? '' : ' once it\'s saved'}.</p>
                 <input type="text" id="settingsUsername" value="${escapeHtml(ownerUser)}" placeholder="your-username" required minlength="3" maxlength="30" autocomplete="username" class="comment-author-input" style="max-width:100%;">
                 <button type="button" class="comment-submit-btn" onclick="saveUsername()">Save</button>
-                <span class="settings-status" id="usernameStatus"></span>
+                <span class="settings-status" id="usernameStatus" role="status" aria-live="polite"></span>
+            </div>
+
+            <!-- Edit Name -->
+            <div class="settings-section">
+                <h3>Edit Name</h3>
+                <p class="settings-hint">Your display name, shown on your comments.</p>
+                <input type="text" id="settingsName" value="${escapeHtml(ownerName)}" class="comment-author-input" style="max-width:100%;">
+                <button type="button" class="comment-submit-btn" onclick="saveName()">Save</button>
+                <span class="settings-status" id="nameStatus" role="status" aria-live="polite"></span>
+            </div>
+
+            <!-- Edit Footer -->
+            <div class="settings-section">
+                <h3>Edit Footer</h3>
+                <p class="settings-hint">The copyright/footer text shown at the bottom of your site. You can use <b>bold</b>, <i>italic</i>, and links.</p>
+                <div class="article-editor-toolbar" style="position:static;">
+                    <button type="button" onclick="execFooterCmd('bold')" title="Bold"><b>B</b></button>
+                    <button type="button" onclick="execFooterCmd('italic')" title="Italic"><i>I</i></button>
+                    <button type="button" onclick="execFooterLink()" title="Insert link"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71"></path></svg></button>
+                </div>
+                <div class="link-editor" id="footerLinkEditor">
+                    <input type="text" id="footerLinkUrl" placeholder="https://example.com" aria-label="Footer link URL" autocomplete="off">
+                    <button type="button" onclick="applyFooterLink()">apply</button>
+                    <button type="button" onclick="closeFooterLink()">cancel</button>
+                    <span class="link-editor-status" role="status" aria-live="polite"></span>
+                </div>
+                <div id="settingsFooter" class="article-content-editor footer-editor" contenteditable="true" aria-label="Footer text" data-placeholder="Footer text...">${copyright}</div>
+                <div class="char-counter" id="footer-char-counter">0 / 2000 characters</div>
+                <button type="button" class="comment-submit-btn" onclick="saveFooter()">Save</button>
+                <span class="settings-status" id="footerStatus" role="status" aria-live="polite"></span>
+            </div>
+
+            <!-- Export -->
+            <div class="settings-section">
+                <h3>Export</h3>
+                <p class="settings-hint">Download all your content as Markdown.</p>
+                <a href="/api/export" class="btn btn-outline">Export Content</a>
             </div>
 
             <!-- API Keys -->
@@ -239,36 +273,6 @@ router.get('/settings', requireOwner, (req, res) => {
                 <div id="apiKeyAudit"><p class="settings-hint" style="font-size:0.85rem;">Loading…</p></div>
             </div>
 
-            <!-- Edit Name -->
-            <div class="settings-section">
-                <h3>Edit Name</h3>
-                <p class="settings-hint">Your display name, shown on your comments.</p>
-                <input type="text" id="settingsName" value="${escapeHtml(ownerName)}" class="comment-author-input" style="max-width:100%;">
-                <button type="button" class="comment-submit-btn" onclick="saveName()">Save</button>
-                <span class="settings-status" id="nameStatus"></span>
-            </div>
-
-            <!-- Edit Footer -->
-            <div class="settings-section">
-                <h3>Edit Footer</h3>
-                <p class="settings-hint">The copyright/footer text shown at the bottom of your site. You can use <b>bold</b>, <i>italic</i>, and links.</p>
-                <div class="article-editor-toolbar" style="position:static;">
-                    <button type="button" onclick="execFooterCmd('bold')" title="Bold"><b>B</b></button>
-                    <button type="button" onclick="execFooterCmd('italic')" title="Italic"><i>I</i></button>
-                    <button type="button" onclick="execFooterLink()" title="Insert link"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71"></path></svg></button>
-                </div>
-                <div id="settingsFooter" class="article-content-editor footer-editor" contenteditable="true" data-placeholder="Footer text...">${copyright}</div>
-                <div class="char-counter" id="footer-char-counter">0 / 2000 characters</div>
-                <button type="button" class="comment-submit-btn" onclick="saveFooter()">Save</button>
-                <span class="settings-status" id="footerStatus"></span>
-            </div>
-
-            <!-- Export -->
-            <div class="settings-section">
-                <h3>Export</h3>
-                <p class="settings-hint">Download all your content as Markdown.</p>
-                <a href="/api/export" class="btn btn-outline">Export Content</a>
-            </div>
 
             <p style="margin-top:30px;"><a href="/" class="back-link">&larr; back to home</a></p>
         </div>
@@ -357,7 +361,8 @@ router.get('/settings', requireOwner, (req, res) => {
             var el = document.getElementById(id);
             if (!el) return;
             el.textContent = text;
-            el.style.color = isError ? '#d96b6b' : 'var(--text-muted)';
+            el.classList.toggle('is-error', !!isError);
+            el.style.color = '';
             if (!isError) {
                 setTimeout(function() { el.textContent = ''; }, 2000);
             }
@@ -367,7 +372,7 @@ router.get('/settings', requireOwner, (req, res) => {
             if (btn) { btn.textContent = label; btn.disabled = !!disabled; }
         }
 
-        function saveSettings(e) {
+        function savePreferences(e) {
             var landingPage = document.querySelector('input[name="landingPage"]:checked').value;
             var ownerHome = document.querySelector('input[name="ownerHome"]:checked').value;
             var btn = (e && e.target) ? e.target : (typeof event !== 'undefined' ? event.target : null);
@@ -528,11 +533,7 @@ router.get('/settings', requireOwner, (req, res) => {
             var text = footerEditor.innerText || '';
             var chars = text.length;
             footerCounter.textContent = chars + ' / ' + FOOTER_MAX + ' characters';
-            if (chars > FOOTER_MAX) {
-                footerCounter.style.color = '#d96b6b';
-            } else {
-                footerCounter.style.color = '';
-            }
+            footerCounter.classList.toggle('is-error', chars > FOOTER_MAX);
         }
         footerEditor.addEventListener('input', function() {
             var text = footerEditor.innerText || '';
@@ -562,11 +563,46 @@ router.get('/settings', requireOwner, (req, res) => {
             document.execCommand(cmd, false, null);
             updateFooterCount();
         }
+        var footerLinkRange = null;
         function execFooterLink() {
-            var url = prompt('Enter link URL:');
-            if (url) document.execCommand('createLink', false, url);
-            updateFooterCount();
+            var panel = document.getElementById('footerLinkEditor');
+            var input = document.getElementById('footerLinkUrl');
+            var sel = window.getSelection();
+            footerLinkRange = (sel && sel.rangeCount) ? sel.getRangeAt(0).cloneRange() : null;
+            panel.classList.add('open');
+            input.value = '';
+            input.focus();
         }
+        function closeFooterLink() {
+            var panel = document.getElementById('footerLinkEditor');
+            var status = panel.querySelector('.link-editor-status');
+            panel.classList.remove('open');
+            status.textContent = '';
+            status.classList.remove('is-error');
+            footerLinkRange = null;
+        }
+        function applyFooterLink() {
+            var panel = document.getElementById('footerLinkEditor');
+            var input = document.getElementById('footerLinkUrl');
+            var status = panel.querySelector('.link-editor-status');
+            var url = input.value.trim();
+            if (!url) { status.textContent = 'Enter a URL.'; status.classList.add('is-error'); input.focus(); return; }
+            if (/^\s*javascript:/i.test(url)) { status.textContent = 'That link type is not allowed.'; status.classList.add('is-error'); input.focus(); return; }
+            if (footerLinkRange) {
+                var sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(footerLinkRange);
+                footerEditor.focus();
+            }
+            document.execCommand('createLink', false, url);
+            updateFooterCount();
+            closeFooterLink();
+            footerEditor.focus();
+        }
+        document.getElementById('footerLinkUrl').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') { e.preventDefault(); applyFooterLink(); }
+            if (e.key === 'Escape') { e.preventDefault(); closeFooterLink(); footerEditor.focus(); }
+        });
         function saveFooter() {
             var el = document.getElementById('settingsFooter');
             var text = el.innerHTML;
@@ -642,8 +678,8 @@ router.get('/settings', requireOwner, (req, res) => {
             var input = document.getElementById('newCustomPageName');
             var name = input ? input.value.trim() : '';
             var btn = document.getElementById('addCustomPageBtn');
-            if(!name){ setStatus('customPagesStatus','Name is required.',false); if(input) input.focus(); return; }
-            if(customPagesData.length >= MAX_CUSTOM_PAGES){ setStatus('customPagesStatus','Maximum '+MAX_CUSTOM_PAGES+' pages.',false); return; }
+            if(!name){ setStatus('customPagesStatus','Name is required.',true); if(input) input.focus(); return; }
+            if(customPagesData.length >= MAX_CUSTOM_PAGES){ setStatus('customPagesStatus','Maximum '+MAX_CUSTOM_PAGES+' pages.',true); return; }
             var original = btn ? btn.textContent : '';
             setBtn(btn,'Adding...',true);
             fetch('/api/custom-pages',{
@@ -706,7 +742,7 @@ router.get('/settings', requireOwner, (req, res) => {
                 else if(page.name !== newName){ changed.push({ id:id, newName:newName, input:input, page:page }); }
             });
             if(hasEmpty){
-                setStatus('customPagesStatus','Name cannot be empty.',false);
+                setStatus('customPagesStatus','Name cannot be empty.',true);
                 if(emptyInput){
                     var foundEmpty = customPagesData.find(function(p){ return p.id===emptyInput.getAttribute('data-id'); });
                     if(foundEmpty) emptyInput.value = foundEmpty.name;
@@ -828,7 +864,8 @@ router.get('/settings', requireOwner, (req, res) => {
             var el = document.getElementById('apiKeyStatus');
             if (!el) return;
             el.textContent = text || '';
-            el.style.color = isError ? '#d96b6b' : 'var(--text-muted)';
+            el.classList.toggle('is-error', !!isError);
+            el.style.color = '';
         }
         function renderApiKeys(keys) {
             var list = document.getElementById('apiKeysList');
@@ -877,11 +914,11 @@ router.get('/settings', requireOwner, (req, res) => {
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data.success) renderApiKeys(data.keys || []);
-                else document.getElementById('apiKeysList').innerHTML = '<p class="settings-hint" style="color:#d96b6b;">Could not load keys.</p>';
+                else document.getElementById('apiKeysList').innerHTML = '<p class="settings-hint is-error">Could not load keys.</p>';
             })
             .catch(function() {
                 var list = document.getElementById('apiKeysList');
-                if (list) list.innerHTML = '<p class="settings-hint" style="color:#d96b6b;">Could not load keys.</p>';
+                if (list) list.innerHTML = '<p class="settings-hint is-error">Could not load keys.</p>';
             });
             fetch('/api/settings/api-keys/audit/recent?limit=8&t=' + Date.now(), { cache: 'no-store', headers: { 'Accept': 'application/json' } })
             .then(function(r) { return r.json(); })

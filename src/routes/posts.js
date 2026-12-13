@@ -35,7 +35,7 @@ function renderEntries(entries, isOwner) {
         const ownerActions = isOwner ? `
                     <a href="/edit/${entry.id}" class="edit-link">edit</a>
                     <form action="/delete/${entry.id}" method="POST" style="background:none;padding:0;margin:0;display:inline;" onsubmit="return handleDelete(this)">
-                        <button type="submit" class="delete-btn">delete</button>
+                        <button type="submit" class="delete-btn">delete</button><span class="inline-status" data-inline-status role="status" aria-live="polite"></span>
                     </form>` : '';
 
         return `
@@ -49,10 +49,11 @@ function renderEntries(entries, isOwner) {
                 .replace(/"/g, '\u0026quot;')
                 .replace(/</g, '\u0026lt;')
                 .replace(/>/g, '\u0026gt;')}">${snippetContent}</div>
+                ${isLong ? '<button type="button" class="copy-link expand-toggle" aria-expanded="false" onclick="expandPost(this)">read more</button>' : ''}
                 <div class="actions">
                     <a href="/post/${entry.id}" class="permalink" title="Permalink">#</a>
-                    <span class="copy-link" onclick="copyPermalink(this, '${entry.id}')">copy text</span>
-                    <span class="copy-link" onclick="copyPostLink(this, '${entry.id}')">copy link</span>
+                    <button type="button" class="copy-link" onclick="copyPermalink(this, '${entry.id}')">copy text</button>
+                    <button type="button" class="copy-link" onclick="copyPostLink(this, '${entry.id}')">copy link</button>
                     ${showCommentLink ? `<a href="/post/${entry.id}" class="copy-link">comment</a>` : ''}
                     ${ownerActions}
                 </div>
@@ -175,7 +176,7 @@ async function renderPostsFeed(req, res) {
         ${(!searchQuery && hasMore) ? `
         <div style="text-align:center;margin:30px 0;">
             <a href="/posts?offset=${offset + 50}" class="btn">
-                Load More
+                Older posts
             </a>
         </div>
         ` : ''}
@@ -193,8 +194,11 @@ async function renderPostsFeed(req, res) {
             }
 
             document.addEventListener('keydown', function(e) {
-                var tag = e.target.tagName.toLowerCase();
+                if (e.metaKey || e.ctrlKey || e.altKey) return;
+                var t = e.target;
+                var tag = t && t.tagName ? t.tagName.toLowerCase() : '';
                 if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+                if (t && (t.isContentEditable || (t.closest && t.closest('[contenteditable="true"]')))) return;
                 if (e.key === 'n' || e.key === 'N') {
                     e.preventDefault();
                     var box = document.getElementById('main-publish-box');
@@ -203,24 +207,20 @@ async function renderPostsFeed(req, res) {
             });
 
             if (publishBox) {
-                var postNavigating = false;
-                window.addEventListener('beforeunload', function(e) {
-                    if (!postNavigating && publishBox.value.trim()) {
-                        e.preventDefault();
-                        e.returnValue = '';
-                    }
-                });
                 document.addEventListener('click', function(e) {
                     var link = e.target.closest('a');
                     if (!link || !link.href) return;
                     if (link.getAttribute('href') === '#') return;
-                    if (publishBox.value.trim()) {
-                        if (!confirm('You have unsaved changes. Discard?')) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                        } else {
-                            postNavigating = true;
-                        }
+                    if (!publishBox.value.trim()) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var href = link.href;
+                    if (typeof window.showDiscardPrompt === 'function') {
+                        window.showDiscardPrompt('You have unsaved changes. Discard them?', function() {
+                            window.location.href = href;
+                        });
+                    } else {
+                        window.location.href = href;
                     }
                 }, true);
             }
@@ -282,6 +282,7 @@ router.get('/', async (req, res) => {
                 <div class="actions" style="margin-top:20px;">
                     <a href="/landing/edit" class="edit-link">edit</a>
                     <a href="#" class="delete-btn" onclick="deleteLanding(this);return false;">delete</a>
+                    <span class="inline-status" id="landingStatus" role="status" aria-live="polite"></span>
                 </div>
             ` : '';
             bodyContent = `
@@ -298,9 +299,9 @@ router.get('/', async (req, res) => {
                         .then(function(r) { return r.json(); })
                         .then(function(data) {
                             if (data.success) { window.location.reload(); }
-                            else { el.textContent = 'delete'; el.dataset.confirming = ''; }
+                            else { el.textContent = 'delete'; el.dataset.confirming = ''; showPageStatus('Could not delete. Please try again.'); }
                         })
-                        .catch(function() { el.textContent = 'delete'; el.dataset.confirming = ''; });
+                        .catch(function() { el.textContent = 'delete'; el.dataset.confirming = ''; showPageStatus('Could not delete. Please try again.'); });
                         return;
                     }
                     el.textContent = 'confirm?';
@@ -311,6 +312,10 @@ router.get('/', async (req, res) => {
                             el.dataset.confirming = '';
                         }
                     }, 3000);
+                }
+                function showPageStatus(message) {
+                    var el = document.getElementById('landingStatus');
+                    if (el) { el.textContent = message; el.classList.add('is-error'); }
                 }
                 </script>
                 ` : ''}
@@ -375,7 +380,7 @@ router.get('/post/:id', async (req, res) => {
         const ownerActions = req.isOwner ? `
                     <a href="/edit/${entry.id}" class="edit-link">edit</a>
                     <form action="/delete/${entry.id}" method="POST" style="background:none;padding:0;margin:0;display:inline;" onsubmit="return handleDelete(this)">
-                        <button type="submit" class="delete-btn">delete</button>
+                        <button type="submit" class="delete-btn">delete</button><span class="inline-status" data-inline-status role="status" aria-live="polite"></span>
                     </form>` : '';
 
         // Fetch comments for this post
@@ -402,8 +407,8 @@ router.get('/post/:id', async (req, res) => {
                 <div class="content">${safeContent}</div>
                 <div class="actions">
                     <a href="/post/${entry.id}" class="permalink" title="Permalink">#</a>
-                    <span class="copy-link" onclick="copyPermalink(this, '${entry.id}')">copy text</span>
-                    <span class="copy-link" onclick="copyPostLink(this, '${entry.id}')">copy link</span>
+                    <button type="button" class="copy-link" onclick="copyPermalink(this, '${entry.id}')">copy text</button>
+                    <button type="button" class="copy-link" onclick="copyPostLink(this, '${entry.id}')">copy link</button>
                     ${ownerActions}
                 </div>
             </div>
@@ -620,9 +625,10 @@ router.get('/edit/:id', requireOwner, async (req, res) => {
                     });
                     </script>
                     <div class="char-counter" id="edit-char-counter">0 words &middot; 0 characters</div>
-                    <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;">
-                        <button type="submit" onclick="this.textContent='Updating...';this.disabled=true;this.closest('form').requestSubmit();">Update</button>
+                    <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
+                        <button type="submit">Update</button>
                         <a href="/post/${entry.id}" class="back-link" style="margin-left:10px;">cancel</a>
+                        <span class="inline-status" id="postEditStatus" role="status" aria-live="polite"></span>
                     </div>
                 </form>
             </div>
@@ -644,31 +650,22 @@ router.get('/edit/:id', requireOwner, async (req, res) => {
                 function hasUnsavedChanges() {
                     return editBox.value !== originalContent;
                 }
-                var editNavigating = false;
-                // Prevent the beforeunload warning when submitting the update form
-                var editForm = document.querySelector('form[action^="/edit/"]');
-                if (editForm) {
-                    editForm.addEventListener('submit', function() {
-                        editNavigating = true;
-                    });
-                }
-                window.addEventListener('beforeunload', function(e) {
-                    if (!editNavigating && hasUnsavedChanges()) {
-                        e.preventDefault();
-                        e.returnValue = '';
-                    }
-                });
+                // Browser-close warnings are intentionally omitted (project rule:
+                // no native dialogs). In-app links use the shared discard bar.
                 document.addEventListener('click', function(e) {
                     var link = e.target.closest('a');
                     if (!link || !link.href) return;
                     if (link.getAttribute('href') === '#') return;
-                    if (hasUnsavedChanges()) {
-                        if (!confirm('You have unsaved changes. Discard?')) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                        } else {
-                            editNavigating = true;
-                        }
+                    if (!hasUnsavedChanges()) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var href = link.href;
+                    if (typeof window.showDiscardPrompt === 'function') {
+                        window.showDiscardPrompt('You have unsaved changes. Discard them?', function() {
+                            window.location.href = href;
+                        });
+                    } else {
+                        window.location.href = href;
                     }
                 }, true);
             });
@@ -800,20 +797,22 @@ router.get('/landing/edit', requireOwner, async (req, res) => {
             <div id="article-content" class="article-content-editor" contenteditable="true" data-placeholder="Write your landing page content...">${content}</div>
             <div class="editor-hint">Enter = new paragraph · Shift+Enter or ↵ button = line break · Tab = indent list item · Image button, drag-drop, or paste inserts a picture</div>
             <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
-            <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;">
-                <button type="button" onclick="saveLanding()">Save</button>
+            <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
+                <button type="button" onclick="saveLanding(this)">Save</button>
                 <a href="/" class="back-link" style="margin-left:10px;">cancel</a>
+                <span class="inline-status" id="articleSaveStatus" role="status" aria-live="polite"></span>
             </div>
         </form>
-        <script src="/article-editor.js?v=45"></script>
+        <script src="/article-editor.js?v=46"></script>
         <script>
         initArticleEditor({ mode: 'landing' });
-        function saveLanding() {
-            if (typeof uploadsInFlight !== 'undefined' && uploadsInFlight > 0) { alert('Please wait for image upload to finish.'); return; }
-            var btn = document.querySelector('.publish-row button');
+        function saveLanding(btn) {
+            if (typeof uploadsInFlight !== 'undefined' && uploadsInFlight > 0) { setEditorStatus('Please wait for the image upload to finish.', true); return; }
             var content = getContent();
+            var original = btn.textContent;
             btn.textContent = 'Saving...';
             btn.disabled = true;
+            setEditorStatus('');
             fetch('/api/landing', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -821,10 +820,10 @@ router.get('/landing/edit', requireOwner, async (req, res) => {
             })
             .then(function(r) { return r.json(); })
             .then(function(data) {
-                if (data.success) { window.location.href = '/'; }
-                else { btn.textContent = 'Save'; btn.disabled = false; alert('Failed to save.'); }
+                if (data.success) { markEditorSaved(); window.location.href = '/'; }
+                else { btn.textContent = original; btn.disabled = false; setEditorStatus(data.error || 'Could not save. Please try again.', true); }
             })
-            .catch(function() { btn.textContent = 'Save'; btn.disabled = false; alert('Failed to save.'); });
+            .catch(function() { btn.textContent = original; btn.disabled = false; setEditorStatus('Could not save. Check your connection and try again.', true); });
         }
         </script>
     `;

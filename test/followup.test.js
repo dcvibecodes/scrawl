@@ -162,11 +162,11 @@ test('editor pages use the new asset version and the service worker cache is bum
     assert.ok(match, 'edit link missing');
     const edit = await agent.get('/articles/' + match[1] + '/edit');
     assert.strictEqual(edit.status, 200);
-    assert.ok(edit.text.includes('/article-editor.js?v=45'));
+    assert.ok(edit.text.includes('/article-editor.js?v=46'));
     const fresh = await agent.get('/articles/new');
-    assert.ok(fresh.text.includes('/article-editor.js?v=45'));
+    assert.ok(fresh.text.includes('/article-editor.js?v=46'));
     const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v34'/);
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v35'/);
     assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
     assert.match(sw, /skipWaiting/);
     assert.match(sw, /clients\.claim/);

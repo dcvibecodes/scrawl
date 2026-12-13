@@ -33,7 +33,7 @@ router.get('/contact', async (req, res) => {
                                 <div class="content" style="margin-bottom:12px;">${escapeHtml(msg.content)}</div>
                                 <div class="actions">
                                     <form action="/contact/${msg.id}/delete" method="POST" style="background:none;padding:0;margin:0;display:inline;" onsubmit="return handleDelete(this)">
-                                        <button type="submit" class="delete-btn">delete</button>
+                                        <button type="submit" class="delete-btn">delete</button><span class="inline-status" data-inline-status role="status" aria-live="polite"></span>
                                     </form>
                                 </div>
                             </div>
@@ -53,15 +53,17 @@ router.get('/contact', async (req, res) => {
         const bodyContent = `
             <h2 style="font-size:1rem;color:var(--text-muted);font-weight:normal;margin-bottom:25px;">Contact</h2>
             <form id="contactForm" action="/contact" method="POST" style="margin:0;">
-                <input type="text" name="name" placeholder="Name *" required style="margin-bottom:10px;">
-                <input type="text" name="email" placeholder="Email (optional)" style="margin-bottom:10px;">
-                <input type="text" name="subject" placeholder="Subject (optional)" style="margin-bottom:10px;">
+                <input type="text" name="name" placeholder="Name *" aria-label="Name" autocomplete="name" required style="margin-bottom:10px;">
+                <input type="email" name="email" placeholder="Email (optional)" aria-label="Email (optional)" autocomplete="email" style="margin-bottom:10px;">
+                <input type="text" name="subject" placeholder="Subject (optional)" aria-label="Subject (optional)" style="margin-bottom:10px;">
                 <input type="text" name="website_url" autocomplete="off" tabindex="-1" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
                 <input type="hidden" name="_token" value="${generateSpamToken()}">
                 <textarea
                     id="contact-message"
                     name="content"
                     placeholder="Your message *"
+                    aria-label="Your message"
+                    maxlength="2000"
                     required
                     style="min-height:100px;"
                     oninput="var s=window.scrollY;this.style.height='auto';this.style.height=this.scrollHeight+'px';window.scrollTo(0,s);"
@@ -70,7 +72,7 @@ router.get('/contact', async (req, res) => {
                     <button type="submit">Send Message</button>
                 </div>
             </form>
-            <div id="contactNotification" style="display:none;margin-top:15px;font-size:0.85rem;color:var(--text-muted);"></div>
+            <div id="contactNotification" role="status" aria-live="polite" style="display:none;margin-top:15px;font-size:0.85rem;color:var(--text-muted);"></div>
             ${messagesHTML}
             <script>
             (function() {
@@ -97,11 +99,13 @@ router.get('/contact', async (req, res) => {
                     .then(function(data) {
                         if (data.success) {
                             notification.textContent = 'Message sent.';
+                            notification.classList.remove('is-error');
                             notification.style.display = 'block';
                             form.reset();
                             setTimeout(function() { notification.style.display = 'none'; }, 4000);
                         } else {
                             notification.textContent = data.error || 'Failed to send message.';
+                            notification.classList.add('is-error');
                             notification.style.display = 'block';
                         }
                         btn.textContent = 'Send Message';
@@ -109,6 +113,7 @@ router.get('/contact', async (req, res) => {
                     })
                     .catch(function() {
                         notification.textContent = 'Failed to send message.';
+                        notification.classList.add('is-error');
                         notification.style.display = 'block';
                         btn.textContent = 'Send Message';
                         btn.disabled = false;

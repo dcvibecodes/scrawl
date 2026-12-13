@@ -9,6 +9,8 @@
     var htmlMode = false;
     var htmlTextarea = null;
     var htmlBtn = null;
+    var initialSnapshot = null;
+    var pendingLinkRange = null;
 
     // Safari throws on this command — wrap in try/catch so the whole script doesn't crash
     try {
@@ -328,6 +330,7 @@
             }
             if (active) btn.classList.add('active');
             else btn.classList.remove('active');
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
     }
 
@@ -348,33 +351,111 @@
         }
     });
 
-    window.insertLink = function() {
+    // Inline link editor — replaces the browser prompt().
+    // Applies a URL to the selection (or edits/removes an existing link).
+    var linkPanel = null;
+    function getActiveAnchor() {
         var sel = window.getSelection();
-        var anchor = null;
-        if (sel.rangeCount > 0) {
-            var node = sel.anchorNode;
-            while (node && node !== getEditor()) {
-                if (node.tagName === 'A') { anchor = node; break; }
-                node = node.parentNode;
-            }
+        if (!sel || !sel.rangeCount) return null;
+        var node = sel.anchorNode;
+        var editor = getEditor();
+        while (node && node !== editor) {
+            if (node.nodeType === 1 && node.tagName === 'A') return node;
+            node = node.parentNode;
         }
+        return null;
+    }
+
+    function buildLinkPanel() {
+        if (linkPanel) return linkPanel;
+        linkPanel = document.createElement('div');
+        linkPanel.className = 'link-editor';
+        linkPanel.id = 'linkEditorPanel';
+        linkPanel.innerHTML =
+            '<input type="text" id="linkEditorUrl" placeholder="https://example.com" aria-label="Link URL" autocomplete="off">' +
+            '<button type="button" class="link-editor-apply">apply</button>' +
+            '<button type="button" class="link-editor-remove">remove link</button>' +
+            '<button type="button" class="link-editor-cancel">cancel</button>' +
+            '<span class="link-editor-status" role="status" aria-live="polite"></span>';
+        var editor = getEditor();
+        editor.parentNode.insertBefore(linkPanel, editor);
+        var input = linkPanel.querySelector('#linkEditorUrl');
+        linkPanel.querySelector('.link-editor-apply').addEventListener('click', function() { applyLink(); });
+        linkPanel.querySelector('.link-editor-remove').addEventListener('click', function() { removeLink(); });
+        linkPanel.querySelector('.link-editor-cancel').addEventListener('click', function() { closeLinkPanel(true); });
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') { e.preventDefault(); applyLink(); }
+            if (e.key === 'Escape') { e.preventDefault(); closeLinkPanel(true); }
+        });
+        return linkPanel;
+    }
+
+    function linkStatus(message) {
+        var el = linkPanel && linkPanel.querySelector('.link-editor-status');
+        if (!el) return;
+        el.textContent = message || '';
+        el.classList.toggle('is-error', !!message);
+    }
+
+    function closeLinkPanel(focusEditor) {
+        if (linkPanel) {
+            linkPanel.classList.remove('open');
+            linkStatus('');
+        }
+        pendingLinkRange = null;
+        if (focusEditor) { try { getEditor().focus(); } catch (e) {} }
+    }
+
+    function applyLink() {
+        if (!linkPanel) return;
+        var input = linkPanel.querySelector('#linkEditorUrl');
+        var url = input.value.trim();
+        if (!url) { linkStatus('Enter a URL, or choose remove link.'); input.focus(); return; }
+        if (/^\s*javascript:/i.test(url)) { linkStatus('That link type is not allowed.'); input.focus(); return; }
+        var anchor = getActiveAnchor();
         if (anchor) {
-            var action = prompt('Current URL: ' + anchor.href + '\n\nEdit URL or clear the field and press OK to remove the link:', anchor.href);
-            if (action === null) return; // cancelled
-            if (action.trim() === '') {
-                // Remove the link, keep the text
-                while (anchor.firstChild) anchor.parentNode.insertBefore(anchor.firstChild, anchor);
-                anchor.parentNode.removeChild(anchor);
-            } else {
-                anchor.href = action.trim();
+            anchor.setAttribute('href', url);
+        } else if (pendingLinkRange) {
+            try {
+                var sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(pendingLinkRange);
+                getEditor().focus();
+                document.execCommand('createLink', false, url);
+            } catch (e) {
+                linkStatus('Could not add the link. Select some text and try again.');
+                return;
             }
         } else {
-            var url = prompt('Enter URL:');
-            if (url) {
-                document.execCommand('createLink', false, url);
-            }
+            linkStatus('Select some text first, then add a link.');
+            return;
         }
-        getEditor().focus();
+        closeLinkPanel(true);
+        updateToolbarState();
+    }
+
+    function removeLink() {
+        var anchor = getActiveAnchor();
+        if (!anchor) { linkStatus('No link to remove.'); return; }
+        while (anchor.firstChild) anchor.parentNode.insertBefore(anchor.firstChild, anchor);
+        anchor.parentNode.removeChild(anchor);
+        closeLinkPanel(true);
+        updateToolbarState();
+    }
+
+    window.insertLink = function() {
+        var editor = getEditor();
+        var anchor = getActiveAnchor();
+        var sel = window.getSelection();
+        pendingLinkRange = (sel && sel.rangeCount && !sel.isCollapsed) ? sel.getRangeAt(0).cloneRange() : null;
+        var panel = buildLinkPanel();
+        var input = panel.querySelector('#linkEditorUrl');
+        input.value = anchor ? anchor.getAttribute('href') : '';
+        panel.querySelector('.link-editor-remove').style.display = anchor ? '' : 'none';
+        linkStatus('');
+        panel.classList.add('open');
+        input.focus();
+        input.select();
     };
 
     // Strip external styling on paste, preserving only allowed formatting and structure
@@ -643,17 +724,8 @@
                 return;
             }
             var msg = (err && err.message) || 'Image upload failed.';
-            var diag = '';
-            if (err) {
-                if (err.name) msg = err.name + ': ' + msg;
-                if (err.stack) {
-                    console.error('Image upload error:', err.stack);
-                    diag = '\n' + String(err.stack).split('\n').slice(0,4).join('\n');
-                } else if (err.message) {
-                    diag = '\n' + err.message;
-                }
-            }
-            alert(msg + diag + '\n\nIf this persists, please share a screenshot of this message.');
+            console.error('Image upload error:', err);
+            setEditorStatus(msg + ' Try again, or use a smaller image.', true);
         })
         .finally(function() {
             uploadsInFlight--;
@@ -721,10 +793,12 @@
                     var img = fig.querySelector('img');
                     if (img && img.getAttribute('draggable') !== 'false') img.setAttribute('draggable', 'false');
                     if (!fig.querySelector('.figure-delete')) {
-                        var del = document.createElement('span');
+                        var del = document.createElement('button');
+                        del.type = 'button';
                         del.className = 'figure-delete';
                         del.textContent = '\u00d7';
                         del.title = 'Remove image';
+                        del.setAttribute('aria-label', 'Remove image');
                         del.addEventListener('click', function(ev) {
                             ev.preventDefault();
                             ev.stopPropagation();
@@ -760,6 +834,7 @@
             htmlTextarea = document.createElement('textarea');
             htmlTextarea.className = 'article-content-editor html-source-editor';
             htmlTextarea.placeholder = 'Paste or edit HTML here...';
+            htmlTextarea.setAttribute('aria-label', 'HTML source');
             editor.parentNode.insertBefore(htmlTextarea, editor.nextSibling);
         }
         var toolbar = document.querySelector('.article-editor-toolbar');
@@ -773,7 +848,11 @@
             htmlMode = true;
             if (htmlBtn) htmlBtn.classList.add('active');
             // Gray out formatting buttons, hide counter & hint (not applicable in HTML mode)
-            if (toolbar) toolbar.classList.add('html-mode');
+            if (toolbar) {
+                toolbar.classList.add('html-mode');
+                // pointer-events alone does not stop keyboard activation
+                toolbar.querySelectorAll('button:not(#htmlModeBtn)').forEach(function(btn) { btn.disabled = true; });
+            }
             if (counter) counter.style.display = 'none';
             if (hint) hint.style.display = 'none';
             htmlTextarea.focus();
@@ -785,7 +864,10 @@
             htmlMode = false;
             if (htmlBtn) htmlBtn.classList.remove('active');
             // Restore toolbar, counter & hint
-            if (toolbar) toolbar.classList.remove('html-mode');
+            if (toolbar) {
+                toolbar.classList.remove('html-mode');
+                toolbar.querySelectorAll('button').forEach(function(btn) { btn.disabled = false; });
+            }
             if (counter) counter.style.display = '';
             if (hint) hint.style.display = '';
             editor.focus();
@@ -833,20 +915,71 @@
     window.getContent = getContent;
     window.getTextContent = getTextContent;
 
-    window.confirmCancel = function() {
-        var title = document.getElementById('article-title').value.trim();
-        var content = getTextContent();
-        if (title || content) {
-            return confirm('You have unsaved changes. Discard?');
-        }
-        return true;
+    // ===== Unsaved-change tracking =====
+    // Baseline captured at init; compared on navigation so an untouched editor
+    // never warns and landing/custom-page editors (no title field) work too.
+    function currentTitle() {
+        var el = document.getElementById('article-title');
+        return el ? el.value.trim() : '';
+    }
+    function currentDate() {
+        var el = document.getElementById('article-date');
+        return el ? el.value : '';
+    }
+    function currentName() {
+        var el = document.getElementById('customPageName');
+        return el ? el.value.trim() : '';
+    }
+    function captureBaseline() {
+        initialSnapshot = {
+            title: currentTitle(),
+            date: currentDate(),
+            name: currentName(),
+            content: getContent()
+        };
+    }
+    function hasUnsavedChanges() {
+        if (articleSaved || !initialSnapshot) return false;
+        return currentTitle() !== initialSnapshot.title ||
+            currentDate() !== initialSnapshot.date ||
+            currentName() !== initialSnapshot.name ||
+            getContent() !== initialSnapshot.content;
+    }
+    window.markEditorSaved = function() {
+        articleSaved = true;
     };
 
-    function hasUnsavedChanges() {
-        if (articleSaved) return false;
-        var title = document.getElementById('article-title').value.trim();
-        var content = getTextContent();
-        return !!(title || content);
+    function setEditorStatus(message, isError) {
+        var el = document.getElementById('articleSaveStatus');
+        if (!el) return;
+        el.textContent = message || '';
+        el.classList.toggle('is-error', !!isError);
+    }
+    window.setEditorStatus = setEditorStatus;
+
+    // In-app discard prompt for link navigation (no confirm()/beforeunload)
+    function setupUnsavedChanges() {
+        document.addEventListener('click', function(e) {
+            var link = e.target.closest('a');
+            if (!link || !link.href) return;
+            // Links inside the composer are handled by setupLinkClick.
+            var editor = getEditor();
+            if (editor && editor.contains(link)) return;
+            if (link.getAttribute('href') === '#') return;
+            if (!hasUnsavedChanges()) return;
+            e.preventDefault();
+            e.stopPropagation();
+            var href = link.href;
+            if (typeof window.showDiscardPrompt === 'function') {
+                window.showDiscardPrompt('You have unsaved changes. Discard them?', function() {
+                    articleSaved = true;
+                    window.location.href = href;
+                });
+            } else {
+                articleSaved = true;
+                window.location.href = href;
+            }
+        }, true);
     }
 
     // In edit mode, clicking a hyperlink inside the composer should edit the link,
@@ -870,36 +1003,10 @@
         }, true);
     }
 
-    function setupUnsavedChanges() {
-        window.addEventListener('beforeunload', function(e) {
-            if (hasUnsavedChanges()) {
-                e.preventDefault();
-                e.returnValue = '';
-            }
-        });
-        document.addEventListener('click', function(e) {
-            var link = e.target.closest('a');
-            if (!link || !link.href) return;
-            // Clicks on links inside the composer are handled by setupLinkClick and
-            // should not be treated as navigation away from the editor.
-            var editor = getEditor();
-            if (editor && editor.contains(link)) return;
-            if (link.getAttribute('href') === '#') return;
-            if (link.onclick && link.getAttribute('onclick') && link.getAttribute('onclick').indexOf('confirmCancel') !== -1) return;
-            if (hasUnsavedChanges()) {
-                if (!confirm('You have unsaved changes. Discard?')) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                } else {
-                    articleSaved = true;
-                }
-            }
-        }, true);
-    }
-
     function setupCounter() {
         var editor = getEditor();
         var counter = document.getElementById('article-char-counter');
+        if (!counter) return;
         function updateArticleCount() {
             var text = editor.innerText || '';
             var chars = text.length;
@@ -910,18 +1017,31 @@
         updateArticleCount();
     }
 
-    // New article: POST to /articles
-    window.submitArticle = function(status) {
-        if (uploadsInFlight > 0) { alert('Please wait for image upload to finish.'); return; }
-        var title = document.getElementById('article-title').value.trim();
-        var content = getContent();
-        var dateVal = document.getElementById('article-date').value;
-        if (!title) { alert('Title is required.'); return; }
-        if (!getTextContent()) { alert('Content is required.'); return; }
-        articleSaved = true;
-        var btn = event.target;
-        btn.textContent = status === 'draft' ? 'Saving...' : 'Publishing...';
+    function setSaveBusy(btn, busyLabel) {
+        if (!btn) return;
+        btn.dataset.idleLabel = btn.dataset.idleLabel || btn.textContent.trim();
+        btn.textContent = busyLabel;
         btn.disabled = true;
+    }
+
+    function clearSaveBusy(btn) {
+        if (!btn) return;
+        btn.textContent = btn.dataset.idleLabel || btn.textContent;
+        btn.disabled = false;
+    }
+
+    // New article: POST to /articles
+    window.submitArticle = function(status, btn) {
+        btn = btn || document.querySelector('.publish-row button');
+        if (uploadsInFlight > 0) { setEditorStatus('Please wait for the image upload to finish.', true); return; }
+        var title = currentTitle();
+        var content = getContent();
+        var dateVal = currentDate();
+        if (!title) { setEditorStatus('A title is required.', true); return; }
+        if (!getTextContent()) { setEditorStatus('Some content is required.', true); return; }
+        setEditorStatus('');
+        articleSaved = true;
+        setSaveBusy(btn, status === 'draft' ? 'Saving...' : 'Publishing...');
         var body = { title: title, content: content, status: status };
         if (dateVal) body.date = dateVal;
         fetch('/articles', {
@@ -931,25 +1051,31 @@
         })
         .then(function(r) { return r.json(); })
         .then(function(data) {
-            if (data.success) window.location.href = '/articles/' + data.id;
-            else { articleSaved = false; alert('Failed to save article.'); btn.disabled = false; btn.textContent = status === 'draft' ? 'Save as draft' : 'Publish'; }
+            if (data.success) { window.location.href = '/articles/' + data.id; return; }
+            articleSaved = false;
+            clearSaveBusy(btn);
+            setEditorStatus(data.error || 'Could not save the article. Please try again.', true);
         })
-        .catch(function() { articleSaved = false; alert('Failed to save article.'); btn.disabled = false; btn.textContent = status === 'draft' ? 'Save as draft' : 'Publish'; });
+        .catch(function() {
+            articleSaved = false;
+            clearSaveBusy(btn);
+            setEditorStatus('Could not save the article. Check your connection and try again.', true);
+        });
     };
 
     // Edit article: PUT to /articles/:id
-    window.updateArticle = function(status) {
-        if (uploadsInFlight > 0) { alert('Please wait for image upload to finish.'); return; }
-        var title = document.getElementById('article-title').value.trim();
+    window.updateArticle = function(status, btn) {
+        btn = btn || document.querySelector('.publish-row button');
+        if (uploadsInFlight > 0) { setEditorStatus('Please wait for the image upload to finish.', true); return; }
+        var title = currentTitle();
         var content = getContent();
-        var dateVal = document.getElementById('article-date').value;
-        if (!title) { alert('Title is required.'); return; }
-        if (!getTextContent()) { alert('Content is required.'); return; }
+        var dateVal = currentDate();
+        if (!title) { setEditorStatus('A title is required.', true); return; }
+        if (!getTextContent()) { setEditorStatus('Some content is required.', true); return; }
+        setEditorStatus('');
         articleSaved = true;
-        var btn = event.target;
         var publishLabel = editorIsDraft ? 'Publishing...' : 'Updating...';
-        btn.textContent = status === 'draft' ? 'Saving...' : publishLabel;
-        btn.disabled = true;
+        setSaveBusy(btn, status === 'draft' ? 'Saving...' : publishLabel);
         var body = { title: title, content: content, status: status };
         if (dateVal) body.date = dateVal;
         if (editorRevision !== null) body._revision = editorRevision;
@@ -970,15 +1096,14 @@
                 window.location.href = '/articles/' + editorArticleId + '?conflict=1';
             } else {
                 articleSaved = false;
-                btn.disabled = false;
-                btn.textContent = editorIsDraft ? 'Publish' : 'Update';
-                btn.title = data.error || 'Failed to update article.';
+                clearSaveBusy(btn);
+                setEditorStatus(data.error || 'Could not save the article. Please try again.', true);
             }
         })
         .catch(function() {
             articleSaved = false;
-            btn.disabled = false;
-            btn.textContent = editorIsDraft ? 'Publish' : 'Update';
+            clearSaveBusy(btn);
+            setEditorStatus('Could not save the article. Check your connection and try again.', true);
         });
     };
 
@@ -1002,6 +1127,19 @@
                 toolbar.appendChild(htmlBtn);
             }
         }
+        // Accessible name + role for the visual composer
+        var editorEl = getEditor();
+        if (editorEl) {
+            editorEl.setAttribute('role', 'textbox');
+            editorEl.setAttribute('aria-multiline', 'true');
+            if (!editorEl.getAttribute('aria-label')) {
+                editorEl.setAttribute('aria-label', editorEl.getAttribute('data-placeholder') || 'Content editor');
+            }
+        }
+        // Give symbol-only toolbar buttons a spoken name from their tooltip
+        document.querySelectorAll('.article-editor-toolbar button[title]').forEach(function(btn) {
+            if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', btn.title);
+        });
         if (editorMode === 'edit') {
             wrapBareContent();
         }
@@ -1012,5 +1150,6 @@
         setupUnsavedChanges();
         setupCounter();
         enhanceFigures();
+        captureBaseline();
     };
 })();

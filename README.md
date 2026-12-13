@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.8.0**
+**Version 4.9.3**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -42,7 +42,7 @@ Scrawl started as a simple microblog — a single-file scratchpad for quick thou
 - Inline article management — edit, delete, and unpublish actions appear directly on the articles listing page
 - Backdating — set a custom date for imported articles
 - Web Share API for native device sharing
-- Unsaved changes protection (browser warns before navigating away)
+- Unsaved changes protection — a quiet in-app bar offers "discard" or "stay" (no browser dialogs)
 - Actions: permalink, copy text, copy link, share, edit, delete
 
 ### Comments & Discussion
@@ -130,11 +130,6 @@ Scrawl started as a simple microblog — a single-file scratchpad for quick thou
 - HMAC-signed session cookies (httpOnly, sameSite strict)
 - 7-day session persistence
 - Visitors can read all published content and comment on posts and articles
-
-### Help Page
-
-- Built-in help at `/help` explaining all features
-- Accessible from the menu
 
 ### Progressive Web App
 
@@ -285,6 +280,30 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 ---
 
 ## Changelog
+
+### Unreleased — quiet interface polish
+
+#### Changed
+
+- **One Save for landing/content/feature preferences** — Landing Page, Owner Home Page, Content and Features now share a single "Save preferences" control instead of four buttons that each wrote the same payload.
+- **Typing is never hijacked** — the `/` (search) and `N` (new post) shortcuts ignore contenteditable fields, inputs, textareas and modifier-key combinations.
+- **In-app confirmations everywhere** — the remaining browser `alert()`, `prompt()`, `confirm()` and `beforeunload` dialogs are replaced by inline URL editing, inline save errors, and a "discard / stay" bar.
+- **Honest save feedback** — article and custom-page failures show an inline message, buttons always restore their exact label, and Share falls back to copying without renaming itself to "copy link".
+- **Settings order** — API Keys now sits after the everyday settings, below Export.
+
+#### Accessibility & mobile
+
+- Keyboard focus no longer enters closed search, drawer or back-to-top controls; Escape closes overlays and focus returns to the trigger.
+- Semantic buttons replace click-only text actions (copy, read more, show options, image remove), with visible `:focus-visible` outlines and `aria-pressed` toolbar state.
+- Mobile drawer scrolls on short screens; action rows wrap and long strings no longer clip.
+- Contrast: muted/hint/danger text now meets 4.5:1 on every light theme; motion respects `prefers-reduced-motion`.
+- Comment fields cap at 2000 characters and disable Post while sending.
+
+#### Fixed
+
+- Post edits no longer strand a disabled Update button when native validation rejects an empty post.
+- Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
+- Cache busting: `styles.css?v=36`, `article-editor.js?v=46`, service worker `scrawl-v35`.
 
 ### Version 4.9.3
 

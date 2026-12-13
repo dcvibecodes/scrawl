@@ -551,3 +551,53 @@ test('POST /add requires owner auth', async () => {
         .send({ content: 'should not work' });
     assert.strictEqual(res.status, 403);
 });
+test('long posts get a keyboard-accessible read more control', async () => {
+    const longContent = 'Long post for the read-more control. '.repeat(12);
+    const created = await agent
+        .post('/add')
+        .type('form')
+        .send({ content: longContent });
+    assert.strictEqual(created.status, 302);
+
+    const res = await agent.get('/posts');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.includes('class="copy-link expand-toggle"'));
+    assert.ok(res.text.includes('aria-expanded="false"'));
+    assert.ok(res.text.includes('>read more</button>'));
+    assert.ok(!res.text.includes('Load More'));
+});
+
+test('rendered owner pages avoid native browser dialogs', async () => {
+    const pages = ['/', '/articles', '/articles/new', '/settings', '/contact', '/comments'];
+    for (const path of pages) {
+        const res = await agent.get(path);
+        assert.strictEqual(res.status, 200, path + ' should render');
+        assert.ok(!/\balert\(/.test(res.text), path + ' must not call alert()');
+        assert.ok(!/\bprompt\(/.test(res.text), path + ' must not call prompt()');
+        assert.ok(!/\bconfirm\(/.test(res.text), path + ' must not call confirm()');
+        assert.ok(!res.text.includes('beforeunload'), path + ' must not use beforeunload');
+    }
+});
+
+test('settings preferences save through a single control', async () => {
+    const res = await agent.get('/settings');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.includes('Save preferences'));
+    assert.strictEqual((res.text.match(/onclick="savePreferences\(event\)"/g) || []).length, 1);
+    assert.ok(!res.text.includes('saveSettings(event)'));
+    assert.ok(!res.text.includes('id="landingStatus"'));
+    // API Keys sits after the everyday settings
+    assert.ok(res.text.indexOf('API Keys') > res.text.indexOf('<h3>Export</h3>'));
+});
+
+test('comment and contact fields are labelled and bounded', async () => {
+    const apiRes = await request(app).get('/api/posts');
+    const postId = apiRes.body.posts[0].id;
+    const postRes = await request(app).get('/post/' + postId);
+    assert.ok(postRes.text.includes('maxlength="2000"'));
+    assert.ok(postRes.text.includes('role="status" aria-live="polite"'));
+
+    const contactRes = await request(app).get('/contact');
+    assert.ok(contactRes.text.includes('type="email"'));
+    assert.ok(contactRes.text.includes('aria-label="Your message"'));
+});
