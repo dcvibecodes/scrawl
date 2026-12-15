@@ -135,7 +135,6 @@ button:hover, .btn:hover { opacity: 0.8; }
     margin-bottom: 12px;
 }
 .expandable-content { cursor: pointer; }
-.expand-toggle { margin: -4px 0 12px 0; }
 .search-snippet { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-top: -8px; overflow-wrap: anywhere; }
 .edit-link { color: var(--text-muted); text-decoration: none; font-weight: normal; font-size: 0.85rem; transition: color 0.2s ease; }
 .edit-link:hover { color: var(--text-main); }
@@ -156,7 +155,7 @@ button:hover, .btn:hover { opacity: 0.8; }
 .permalink:hover { color: var(--text-main); }
 .copy-link { color: var(--text-muted); text-decoration: none; font-size: 0.85rem; font-weight: normal; cursor: pointer; transition: color 0.2s ease; }
 .copy-link:hover { color: var(--text-main); }
-button.copy-link, button.article-toggle-options { background: none !important; border: none; padding: 0; margin: 0; font-family: inherit; font-weight: normal; line-height: inherit; }
+button.copy-link, button.article-toggle-options { background: none !important; border: none; padding: 0; margin: 0; font-family: inherit; font-weight: normal; line-height: inherit; color: var(--text-muted); }
 .char-counter { font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; text-align: right; }
 .shortcut-hint { font-size: 0.7rem; color: var(--text-muted); margin-top: 8px; margin-bottom: 10px; }
 @media (max-width: 500px) {
@@ -542,15 +541,20 @@ button.figure-delete { background: rgba(0,0,0,0.55) !important; border: none; pa
 .inline-status { font-size: 0.85rem; color: var(--text-muted); margin-left: 10px; }
 
 /* ===== Accessibility: focus, hit areas, motion ===== */
-input:focus-visible,
-textarea:focus-visible,
 select:focus-visible,
 button:focus-visible,
-a:focus-visible,
-[contenteditable="true"]:focus-visible,
-.article-content-editor:focus-visible {
+a:focus-visible {
     outline: 2px solid var(--text-main);
     outline-offset: 2px;
+}
+
+/* Typing in a field should not paint a ring: the caret and underline are the cue.
+   Also clears the browser's own default ring (Chrome/Firefox draw one). */
+input:focus,
+textarea:focus,
+[contenteditable="true"]:focus,
+.article-content-editor:focus {
+    outline: none;
 }
 
 @media (pointer: coarse) {
@@ -577,6 +581,5 @@ a:focus-visible,
         scroll-behavior: auto !important;
     }
 }
-/* Shared inline error text and read-more spacing */
+/* Shared inline error text */
 .is-error { color: var(--danger); }
-.entry .expand-toggle { display: block; margin: 2px 0 10px; }

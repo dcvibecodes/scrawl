@@ -437,28 +437,32 @@
         });
     }
 
-    // Expand truncated posts (body stays clickable; the "read more" button is the
-    // keyboard-accessible control and is hidden once expanded)
-    window.expandPost = function(source) {
-        var el = source && source.classList && source.classList.contains('content')
-            ? source
-            : (source && source.closest ? source.closest('.entry') : null);
-        if (el && el !== source) el = el.querySelector('.content');
-        if (el && !el.classList.contains('content')) el = null;
+    // Expand truncated posts: the body itself is the control, so a reader can tap
+    // (or press Enter/Space on) the snippet to read the rest. No visible link.
+    function expandPost(el) {
         if (!el || el.dataset.expanded === 'true') return;
         el.textContent = el.dataset.full;
         el.dataset.expanded = 'true';
         el.classList.remove('expandable-content');
         el.style.cursor = '';
-        var btn = el.parentNode ? el.parentNode.querySelector('.expand-toggle') : null;
-        if (btn) {
-            btn.hidden = true;
-            btn.setAttribute('aria-expanded', 'true');
-        }
-    };
+        el.removeAttribute('tabindex');
+        el.removeAttribute('role');
+        el.removeAttribute('aria-expanded');
+        el.removeAttribute('aria-label');
+    }
 
     document.querySelectorAll('.expandable-content').forEach(function(el) {
-        el.addEventListener('click', function() { window.expandPost(el); });
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-expanded', 'false');
+        el.setAttribute('aria-label', 'Read the full post');
+        el.addEventListener('click', function() { expandPost(el); });
+        el.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                e.preventDefault();
+                expandPost(el);
+            }
+        });
     });
 
     // In-app confirmation bar — replaces confirm() and beforeunload warnings.

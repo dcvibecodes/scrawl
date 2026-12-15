@@ -49,7 +49,6 @@ function renderEntries(entries, isOwner) {
                 .replace(/"/g, '\u0026quot;')
                 .replace(/</g, '\u0026lt;')
                 .replace(/>/g, '\u0026gt;')}">${snippetContent}</div>
-                ${isLong ? '<button type="button" class="copy-link expand-toggle" aria-expanded="false" onclick="expandPost(this)">read more</button>' : ''}
                 <div class="actions">
                     <a href="/post/${entry.id}" class="permalink" title="Permalink">#</a>
                     <button type="button" class="copy-link" onclick="copyPermalink(this, '${entry.id}')">copy text</button>

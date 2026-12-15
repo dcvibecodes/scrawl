@@ -60,7 +60,7 @@ if (require.main === module) {
         imageStore.ensureUploadsDir();
         // Safety net: purge image files orphaned by deleted/edited content
         imageStore.reconcileOrphans().catch((e) => console.log('Image reconcile skipped:', e.message));
-        app.listen(PORT, () => {
+        app.listen(PORT, '127.0.0.1', () => {
             console.log('Scrawl running at http://localhost:' + PORT);
             const { isOwnerSetup } = require('./src/config');
             if (!isOwnerSetup()) {
