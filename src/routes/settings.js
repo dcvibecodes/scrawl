@@ -138,25 +138,25 @@ router.get('/settings', requireOwner, (req, res) => {
                 <div class="settings-option">
                     <label>
                         <input type="radio" name="lightTheme" value="sepia" ${(settings.lightTheme || 'sepia') === 'sepia' ? 'checked' : ''}>
-                        <span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:4px;background:#f5efe6;border:1px solid var(--separator-color);"></span>
+                        <span class="theme-swatch theme-swatch-sepia"></span>
                         Sepia
                         <span class="settings-desc">Warm paper tones — the classic Scrawl default.</span>
                     </label>
                     <label>
                         <input type="radio" name="lightTheme" value="white" ${settings.lightTheme === 'white' ? 'checked' : ''}>
-                        <span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:4px;background:#ffffff;border:1px solid var(--separator-color);"></span>
+                        <span class="theme-swatch theme-swatch-white"></span>
                         White
                         <span class="settings-desc">Clean, pure white.</span>
                     </label>
                     <label>
                         <input type="radio" name="lightTheme" value="pink" ${settings.lightTheme === 'pink' ? 'checked' : ''}>
-                        <span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:4px;background:#fdf2ff;border:1px solid var(--separator-color);"></span>
+                        <span class="theme-swatch theme-swatch-pink"></span>
                         Baby Pink
                         <span class="settings-desc">Soft pastel pink-lavender with plum text.</span>
                     </label>
                     <label>
                         <input type="radio" name="lightTheme" value="alice" ${settings.lightTheme === 'alice' ? 'checked' : ''}>
-                        <span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:4px;background:#f0f8ff;border:1px solid var(--separator-color);"></span>
+                        <span class="theme-swatch theme-swatch-alice"></span>
                         Alice Blue
                         <span class="settings-desc">Very light sky blue — airy and calm.</span>
                     </label>
@@ -655,8 +655,8 @@ router.get('/settings', requireOwner, (req, res) => {
             var html = '';
             for(var i=0;i<customPagesData.length;i++){
                 var p = customPagesData[i];
-                var upDisabled = i===0 ? ' disabled style="opacity:0.35;cursor:not-allowed;"' : '';
-                var downDisabled = i===customPagesData.length-1 ? ' disabled style="opacity:0.35;cursor:not-allowed;"' : '';
+                var upDisabled = i===0 ? ' disabled' : '';
+                var downDisabled = i===customPagesData.length-1 ? ' disabled' : '';
                 html += '<div class="custom-pages-row">'
                     + '<div class="custom-pages-input-wrap">'
                     + '<input type="text" value="' + escapeCustomHtml(p.name) + '" data-id="' + escapeCustomHtml(p.id) + '" maxlength="50" class="comment-author-input custom-page-name-input" style="max-width:100%;">'

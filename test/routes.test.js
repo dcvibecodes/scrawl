@@ -551,8 +551,8 @@ test('POST /add requires owner auth', async () => {
         .send({ content: 'should not work' });
     assert.strictEqual(res.status, 403);
 });
-test('long posts get a keyboard-accessible read more control', async () => {
-    const longContent = 'Long post for the read-more control. '.repeat(12);
+test('long posts expand on click without a read more control', async () => {
+    const longContent = 'Long post for the expand-on-click check. '.repeat(12);
     const created = await agent
         .post('/add')
         .type('form')
@@ -561,9 +561,10 @@ test('long posts get a keyboard-accessible read more control', async () => {
 
     const res = await agent.get('/posts');
     assert.strictEqual(res.status, 200);
-    assert.ok(res.text.includes('class="copy-link expand-toggle"'));
-    assert.ok(res.text.includes('aria-expanded="false"'));
-    assert.ok(res.text.includes('>read more</button>'));
+    assert.ok(res.text.includes('class="content expandable-content"'));
+    assert.ok(res.text.includes('data-full='));
+    assert.ok(!res.text.includes('expand-toggle'));
+    assert.ok(!res.text.includes('read more'));
     assert.ok(!res.text.includes('Load More'));
 });
 

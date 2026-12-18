@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.9.3**
+**Version 4.9.5**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -304,6 +304,31 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
 - Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
+
+### Version 4.9.5
+
+#### Changed
+
+- **Long posts expand by clicking the post itself again** — the separate `read more` control has been removed. Tapping anywhere on a truncated post shows the rest immediately, as originally designed. The body stays keyboard-accessible (Enter/Space) without any visible link, and its expander attributes are cleared once expanded.
+
+#### Fixed
+
+- **Contact email field matches the other inputs** — the shared input rule now styles every text-like input (`email`, `date`, `text`, `password`) with the same width, underline, background and text colour, so the email box no longer falls back to the browser default.
+- **"I saved it" reads as plain text in dark mode** — the dismiss button keeps its transparent background and muted colour under the dark-theme button rule, with the hover colour still brightening to `--text-main`.
+- **Calendar icon and native controls in dark mode** — `color-scheme` is declared per theme so the date picker icon, scrollbars and select menus render appropriately.
+- **Export Content is an outline button** — added `.btn-outline` so the export link is no longer filled like the primary buttons.
+- **Inline styles moved into `styles.css`** — date field, Save draft button, theme swatches and disabled sort arrows now use classes, and the button margin leak inside the API-key rows is reset.
+- **Disabled buttons look disabled everywhere** — `button:disabled` gets reduced opacity and a `not-allowed` cursor.
+- **Removed dead CSS rules** — dropped unused `.sr-only`, `.nav-text-btn`, `.auth-link`, `.login-prompt`, `.comment-cancel-btn`, `.custom-page-save-btn` and `.linebreak-btn`.
+- Cache busting: `styles.css?v=41`, service worker `scrawl-v40` (the service worker caches `app.js`, so this bump is what delivers the change to installed PWAs).
+
+### Version 4.9.4
+
+#### Fixed
+
+- **Invisible copy actions in dark mode** — the quiet text buttons (`copy text`, `copy link`, `read more`, `show options`) were converted from links to real buttons, so the global dark-theme `button` color (black) overrode their muted tint and rendered them black-on-black. They still occupied space, which pushed `edit`/`delete` to the middle of the row. The button reset now restores `color: var(--text-muted)`.
+- **No focus ring inside text fields** — the `:focus-visible` ring (2px outline + 2px offset) also fired whenever a text input, textarea, or rich-text editor was focused, showing a thick box while typing. The ring is now scoped to `button`, `a`, and `select`, where it exists for keyboard navigation, and text fields explicitly clear both that ring and the browser's own default one.
+- Cache busting: `styles.css?v=39`, service worker `scrawl-v38`.
 
 ### Version 4.9.3
 

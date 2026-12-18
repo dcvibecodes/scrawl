@@ -112,7 +112,7 @@ router.get('/articles/new', requireOwner, (req, res) => {
         <form id="articleForm" style="margin:0;">
             <input type="text" id="article-title" name="title" placeholder="Article title" aria-label="Article title" required style="font-size:1.2rem;font-weight:600;margin-bottom:10px;">
             <div style="margin-bottom:10px;">
-                <input type="date" id="article-date" aria-label="Article date" value="${today}" style="padding:8px 0;background:var(--bg-body);color:var(--text-main);border:none;border-bottom:1px solid var(--separator-color);font-family:inherit;font-size:0.85rem;">
+                <input type="date" id="article-date" aria-label="Article date" value="${today}" class="field-date">
             </div>
             <div class="article-editor-toolbar">
                 <button type="button" data-cmd="bold" onclick="execCmd('bold')" title="Bold (Ctrl+B)"><b>B</b></button>
@@ -136,7 +136,7 @@ router.get('/articles/new', requireOwner, (req, res) => {
             <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
             <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
                 <button type="button" onclick="submitArticle('published', this)">Publish</button>
-                <button type="button" onclick="submitArticle('draft', this)" style="background:var(--separator-color);color:var(--text-main);">Save as draft</button>
+                <button type="button" onclick="submitArticle('draft', this)" class="btn-secondary">Save as draft</button>
                 <a href="/articles" class="back-link" style="margin-left:10px;">cancel</a>
                 <span class="inline-status" id="articleSaveStatus" role="status" aria-live="polite"></span>
             </div>
@@ -321,7 +321,7 @@ router.get('/articles/:id/edit', requireOwner, async (req, res) => {
             <form id="articleForm" style="margin:0;">
                 <input type="text" id="article-title" name="title" placeholder="Article title" aria-label="Article title" required value="${escapeHtml(article.title)}" style="font-size:1.2rem;font-weight:600;margin-bottom:10px;">
                 <div style="margin-bottom:10px;">
-                    <input type="date" id="article-date" aria-label="Article date" value="${articleDate}" style="padding:8px 0;background:var(--bg-body);color:var(--text-main);border:none;border-bottom:1px solid var(--separator-color);font-family:inherit;font-size:0.85rem;">
+                    <input type="date" id="article-date" aria-label="Article date" value="${articleDate}" class="field-date">
                 </div>
                 <div class="article-editor-toolbar">
                     <button type="button" data-cmd="bold" onclick="execCmd('bold')" title="Bold (Ctrl+B)"><b>B</b></button>
@@ -347,7 +347,7 @@ router.get('/articles/:id/edit', requireOwner, async (req, res) => {
                     <button type="button" onclick="updateArticle('published', this)">
                         ${isDraft ? 'Publish' : 'Update'}
                     </button>
-                    ${isDraft ? '<button type="button" onclick="updateArticle(\'draft\', this)" style="background:var(--separator-color);color:var(--text-main);">Save draft</button>' : ''}
+                    ${isDraft ? '<button type="button" onclick="updateArticle(\'draft\', this)" class="btn-secondary">Save draft</button>' : ''}
                     <a href="/articles/${article.id}" class="back-link" style="margin-left:10px;">cancel</a>
                     <span class="inline-status" id="articleSaveStatus" role="status" aria-live="polite"></span>
                 </div>
