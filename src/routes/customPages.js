@@ -129,7 +129,7 @@ router.get('/p/:id', async (req, res) => {
                         .catch(function(){ fail(); });
                         return;
                     }
-                    el.textContent = 'confirm?';
+                    el.textContent = 'Confirm';
                     el.dataset.confirming = 'true';
                     setTimeout(function(){
                         if(el.dataset.confirming==='true'){ el.textContent='delete'; el.dataset.confirming=''; }

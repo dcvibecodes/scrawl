@@ -798,7 +798,7 @@ router.get('/settings', requireOwner, (req, res) => {
                 }).catch(function(){ el.textContent='delete'; el.dataset.confirming=''; });
                 return;
             }
-            el.textContent='confirm?';
+            el.textContent='Confirm';
             el.dataset.confirming='true';
             setTimeout(function(){ if(el.dataset.confirming==='true'){ el.textContent='delete'; el.dataset.confirming=''; } },3000);
         }
@@ -986,7 +986,7 @@ router.get('/settings', requireOwner, (req, res) => {
         function revokeApiKey(btn) {
             var id = btn.getAttribute('data-key-id');
             if (btn.dataset.confirming !== 'true') {
-                btn.textContent = 'confirm?';
+                btn.textContent = 'Confirm';
                 btn.dataset.confirming = 'true';
                 setTimeout(function() {
                     if (btn.dataset.confirming === 'true') {

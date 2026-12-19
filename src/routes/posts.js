@@ -303,7 +303,7 @@ router.get('/', async (req, res) => {
                         .catch(function() { el.textContent = 'delete'; el.dataset.confirming = ''; showPageStatus('Could not delete. Please try again.'); });
                         return;
                     }
-                    el.textContent = 'confirm?';
+                    el.textContent = 'Confirm';
                     el.dataset.confirming = 'true';
                     setTimeout(function() {
                         if (el.dataset.confirming === 'true') {

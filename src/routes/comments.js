@@ -210,7 +210,7 @@ router.get('/comments', requireOwner, async (req, res) => {
                     .catch(function() { link.textContent = 'delete'; link.dataset.confirming = ''; });
                     return;
                 }
-                link.textContent = 'confirm?';
+                link.textContent = 'Confirm';
                 link.dataset.confirming = 'true';
                 setTimeout(function() {
                     if (link.dataset.confirming === 'true') {

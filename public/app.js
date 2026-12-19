@@ -362,9 +362,9 @@
             });
             return false;
         }
-        // First click: show "confirm?" text
+        // First click: show "Confirm" text
         if (btn) {
-            btn.textContent = 'confirm?';
+            btn.textContent = 'Confirm';
             btn.dataset.confirming = 'true';
             // Reset after 3 seconds if not confirmed
             setTimeout(function() {
@@ -407,7 +407,7 @@
             return false;
         }
         if (btn) {
-            btn.textContent = 'confirm?';
+            btn.textContent = 'Confirm';
             btn.dataset.confirming = 'true';
             setTimeout(function() {
                 if (btn.dataset.confirming === 'true') {

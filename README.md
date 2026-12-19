@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.9.5**
+**Version 4.9.6**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -57,7 +57,7 @@ Scrawl started as a simple microblog — a single-file scratchpad for quick thou
 - Owner comments are auto-approved and appear immediately
 - Owner name is configurable and displays dynamically on all owner comments (past and future)
 - Inline approve/delete actions with feedback animations (slide-up on removal)
-- Delete uses the same 2-step confirm pattern as posts and articles ("delete" → "confirm?" → gone)
+- Delete uses the same 2-step confirm pattern as posts and articles ("delete" → "Confirm" → gone)
 - Deleting a parent comment removes all nested replies
 
 ### Comments Management
@@ -304,6 +304,13 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
 - Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
+
+### Version 4.9.6
+
+#### Changed
+
+- **Confirmation buttons now say "Confirm".** Every inline two-step control shows `Confirm` instead of `confirm?` with a question mark: post/article delete, article unpublish, comment delete and moderation, landing and custom-page content delete, contact message delete, Custom Pages settings delete, and API key revoke.
+- Cache busting: service worker `scrawl-v41` (the service worker caches `app.js`, so this bump is what delivers the change to installed PWAs).
 
 ### Version 4.9.5
 

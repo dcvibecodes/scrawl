@@ -270,7 +270,7 @@ function renderCommentsSection({ targetId, targetType, comments, isOwner, ownerN
                 .catch(function() { el.textContent = 'delete'; el.dataset.confirming = ''; });
                 return;
             }
-            el.textContent = 'confirm?';
+            el.textContent = 'Confirm';
             el.dataset.confirming = 'true';
             setTimeout(function() {
                 if (el.dataset.confirming === 'true') {
