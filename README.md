@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.9.6**
+**Version 4.9.7**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -304,6 +304,13 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
 - Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
+
+### Version 4.9.7
+
+#### Changed
+
+- **Larger touch targets, same quiet Scrawl look.** Header controls (random, search, menu, mobile hamburger, search overlay close, mobile drawer close, back-to-top) are now transparent 41px clickable boxes on desktop and 44px on phones/coarse pointers with their bare glyphs unchanged and a tighter 2px header gap. Secondary controls scaled ~20%: article editor toolbar buttons min 38×36px desktop / 44×44px touch, figure remove × 32px / 38px touch, menu rows 40px desktop / 44px drawer, text actions (copy/edit/delete/permalink/comment/share/backs/API/links/discard) min 36px desktop / 44px touch, permalink min-width, custom-pages sort buttons 32px / 44px, custom-pages actions 36/44px, and mobile menu links 44px. Demo sync retains the Love menu items and demo-only extras; `styles.css?v=42` and service worker `scrawl-v42` in both Scrawl and Scrawl demo.
+- Cache busting: `styles.css?v=42`, service worker `scrawl-v42`.
 
 ### Version 4.9.6
 

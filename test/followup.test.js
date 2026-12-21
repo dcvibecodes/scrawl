@@ -166,7 +166,7 @@ test('editor pages use the new asset version and the service worker cache is bum
     const fresh = await agent.get('/articles/new');
     assert.ok(fresh.text.includes('/article-editor.js?v=46'));
     const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v41'/);
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v42'/);
     assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
     assert.match(sw, /skipWaiting/);
     assert.match(sw, /clients\.claim/);
