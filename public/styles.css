@@ -185,8 +185,8 @@ button.copy-link, button.article-toggle-options { background: none !important; b
 .publish-row button { margin-top: 0; }
 .inline-search { display: flex; align-items: center; }
 .inline-search .search-icon-btn { flex-shrink: 0; }
-.search-bar-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--bg-body); display: flex; align-items: center; gap: 8px; padding-right: 4px; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s ease, visibility 0.25s ease; z-index: 10; }
-.search-bar-overlay.open { opacity: 1; visibility: visible; pointer-events: auto; }
+.search-bar-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--bg-body); display: flex; align-items: center; gap: 8px; padding-right: 4px; clip-path: inset(0 0 0 100%); opacity: 0; visibility: hidden; pointer-events: none; transition: clip-path 0.22s ease, opacity 0.16s ease, visibility 0s linear 0.22s; z-index: 10; }
+.search-bar-overlay.open { clip-path: inset(0); opacity: 1; visibility: visible; pointer-events: auto; transition: clip-path 0.22s ease, opacity 0.16s ease, visibility 0s; }
 .search-bar-overlay input[type="text"] {
 flex: 1;
 padding: 12px 0;
@@ -207,6 +207,7 @@ font-size: 1rem;
 font-weight: normal;
 }   
 .search-bar-overlay .search-bar-close { display: inline-flex; align-items: center; justify-content: center; width: 41px; height: 41px; background: none !important; border: none; padding: 0; margin: 0; color: var(--text-muted); cursor: pointer; font-size: 1.2rem; line-height: 1; opacity: 0.85; flex-shrink: 0; }
+.search-bar-overlay .search-bar-close svg { width: 18px; height: 18px; display: block; }
 .search-bar-overlay .search-bar-close:hover { opacity: 1; }
 [data-theme="dark"] .search-bar-overlay .search-bar-close { background: none !important; color: var(--text-muted); }
 
@@ -582,6 +583,7 @@ textarea:focus,
         width: 44px;
         height: 44px;
     }
+    .search-bar-overlay .search-bar-close { width: 44px; height: 44px; }
     .article-editor-toolbar button { min-width: 44px; min-height: 44px; }
     .copy-link, .edit-link, .delete-btn, .back-link, .permalink, .share-btn, .article-toggle-options,
     .comment-reply-btn, .comment-approve-btn, .comment-delete-btn, .comment-action-link, .comment-cancel-link,
@@ -601,9 +603,11 @@ textarea:focus,
         width: 44px;
         height: 44px;
     }
+    .search-bar-overlay .search-bar-close { width: 44px; height: 44px; }
     .hamburger-btn { display: inline-flex; }
 }
 @media (prefers-reduced-motion: reduce) {
+    .search-bar-overlay, .search-bar-overlay.open { transition: none; }
     *, *::before, *::after {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;

@@ -89,12 +89,37 @@
     var searchField = document.getElementById('search-field');
     var searchTrigger = null;
 
+    function setHeaderInert(inert) {
+        if (!searchBarOverlay || !searchBarOverlay.parentElement) return;
+        searchBarOverlay.parentElement.querySelectorAll(':scope > :not(.search-bar-overlay)').forEach(function(node) {
+            if (inert) {
+                node.setAttribute('inert', '');
+                node.setAttribute('aria-hidden', 'true');
+            } else {
+                node.removeAttribute('inert');
+                node.removeAttribute('aria-hidden');
+            }
+        });
+    }
+
+    function hideSearch(restoreFocus) {
+        if (!searchBarOverlay) return;
+        searchBarOverlay.classList.remove('open');
+        searchBarOverlay.inert = true;
+        searchBarOverlay.setAttribute('aria-hidden', 'true');
+        setHeaderInert(false);
+        if (searchOpenBtn) searchOpenBtn.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && searchTrigger && typeof searchTrigger.focus === 'function') searchTrigger.focus();
+        searchTrigger = null;
+    }
+
     function openSearch() {
         if (!searchBarOverlay) return;
         searchTrigger = document.activeElement;
         searchBarOverlay.inert = false;
         searchBarOverlay.removeAttribute('aria-hidden');
         searchBarOverlay.classList.add('open');
+        setHeaderInert(true);
         if (searchOpenBtn) searchOpenBtn.setAttribute('aria-expanded', 'true');
         setTimeout(function() { searchField.focus(); }, 100);
     }
@@ -105,12 +130,7 @@
             window.location.href = '/';
             return;
         }
-        searchBarOverlay.classList.remove('open');
-        searchBarOverlay.inert = true;
-        searchBarOverlay.setAttribute('aria-hidden', 'true');
-        if (searchOpenBtn) searchOpenBtn.setAttribute('aria-expanded', 'false');
-        if (restoreFocus && searchTrigger && typeof searchTrigger.focus === 'function') searchTrigger.focus();
-        searchTrigger = null;
+        hideSearch(restoreFocus);
     }
 
     if (searchBarOverlay) {
@@ -123,6 +143,15 @@
         searchOpenBtn.addEventListener('click', openSearch);
     }
     if (searchCloseBtn) searchCloseBtn.addEventListener('click', function() { closeSearch(true); });
+
+    // Clicking outside the header search dismisses it without clearing an
+    // active results page, so result links stay usable.
+    document.addEventListener('click', function(e) {
+        if (!searchBarOverlay || !searchBarOverlay.classList.contains('open')) return;
+        if (searchBarOverlay.contains(e.target)) return;
+        if (searchOpenBtn && (e.target === searchOpenBtn || searchOpenBtn.contains(e.target))) return;
+        hideSearch(false);
+    });
 
     // Submit search on Enter
     if (searchField) {

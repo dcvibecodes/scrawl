@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.9.7**
+**Version 4.9.8**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -304,6 +304,13 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
 - Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
+
+### Version 4.9.8
+
+#### Changed
+
+- **Standardized search overlay.** Clicking the search icon still covers the header, now with only the input and a right-side inline SVG **X** close button (no magnifier inside, no `&times;` text glyph). The X keeps the 41px desktop / 44px touch target; X clears/closes (returning home from a query results page), Esc closes, and clicking outside dismisses the overlay without clearing active results so result links stay clickable. Header siblings become inert while open and the reveal uses the shared clip-path/opacity `0.22s` animation. Demo mirrors the same CSS/template changes while retaining Love menu items and demo-only extras; `styles.css?v=43` and `scrawl-v43` in both Scrawl and Scrawl demo.
+- Cache busting: `styles.css?v=43`, service worker `scrawl-v43`.
 
 ### Version 4.9.7
 

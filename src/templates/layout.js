@@ -66,7 +66,7 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
-    <link rel="stylesheet" href="/styles.css?v=42">
+    <link rel="stylesheet" href="/styles.css?v=43">
     <script>(function(){var t=localStorage.getItem('theme');var b='${escapeHtml(lightThemeBg)}';if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');document.documentElement.style.backgroundColor='#000000';}else{document.documentElement.style.backgroundColor=b;}})()</script>
 </head>
 <body>
@@ -158,7 +158,7 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
         </div>
         <div class="search-bar-overlay" id="searchBarOverlay">
             <input type="text" id="search-field" aria-label="Search posts and articles" placeholder="Search posts and articles..." value="${escapeHtml(searchQuery || '')}" autocomplete="off">
-            <button type="button" class="search-bar-close" id="searchCloseBtn" aria-label="Close search" title="Close search">&times;</button>
+            <button type="button" class="search-bar-close" id="searchCloseBtn" aria-label="Close search" title="Close search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
         </div>
     </header>
 
