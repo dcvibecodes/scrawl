@@ -25,7 +25,16 @@ const PORT = process.env.PORT || 3000;
 // --- Middleware ---
 // Trust the local nginx proxy so rate limiting sees each visitor's real IP
 app.set('trust proxy', '127.0.0.1');
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders(res) {
+    const req = res.req;
+    if (req && req.path === '/sw.js') {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else if (req && req.query && req.query.v) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  }
+}));
 
 // Bearer-token API: mounted before the global JSON parser because it has its
 // own 1 MB parser and JSON errors. It never reads the owner session cookie.
