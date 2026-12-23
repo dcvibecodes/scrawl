@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scrawl-v45';
+const CACHE_NAME = 'scrawl-v46';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',

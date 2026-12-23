@@ -546,8 +546,6 @@
 
     if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }
 
-    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }
-
     // App update prompt: check the server version and offer a real full reload.
     (function initAppUpdatePrompt() {
         var meta = document.querySelector('meta[name="app-version"]');

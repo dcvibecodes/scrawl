@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.10.0**
+**Version 4.10.1**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -304,6 +304,13 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
 - Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
+
+### Version 4.10.1
+
+#### Fixed
+
+- **Removed a duplicate service worker registration call** in `public/app.js` (harmless no-op cleanup). Demo mirrors the change while keeping Love menu items and demo-only features.
+- Cache busting: `styles.css?v=46`, `app.js?v=46`, service worker `scrawl-v46` in both Scrawl and Scrawl demo.
 
 ### Version 4.10.0
 
