@@ -21,6 +21,7 @@ const imageStore = require('./src/services/images');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const VERSION = require('./package.json').version;
 
 // --- Middleware ---
 // Trust the local nginx proxy so rate limiting sees each visitor's real IP
@@ -35,6 +36,11 @@ app.use(express.static(path.join(__dirname, 'public'), {
     }
   }
 }));
+
+app.get('/api/version', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ version: VERSION });
+});
 
 // Bearer-token API: mounted before the global JSON parser because it has its
 // own 1 MB parser and JSON errors. It never reads the owner session cookie.

@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.9.8**
+**Version 4.10.0**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -304,6 +304,13 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
 - Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
+
+### Version 4.10.0
+
+#### Changed
+
+- **In-app update prompt with a real full reload.** Pages expose `<meta name="app-version">` and a public `GET /api/version` (`Cache-Control: no-store`) endpoint. When the server version differs, Scrawl shows an in-app **Scrawl updated** dialog with **Reload now** and **Later** (Escape dismisses) and warns that reloading clears unsent text; it never auto-reloads. Later keeps a persistent **Update ready — Reload** pill. Reload now registers `/sw.js?v=<new version>`, activates the new service worker, waits briefly for `controllerchange`, then performs a full `location.reload()`. Version checks run at load, on visibility/focus/pageshow/online, and every 60 seconds. Demo mirrors the change while keeping Love menu items and demo-only features.
+- Cache busting: `styles.css?v=45`, `app.js?v=45`, service worker `scrawl-v45` in both Scrawl and Scrawl demo.
 
 ### Version 4.9.8
 

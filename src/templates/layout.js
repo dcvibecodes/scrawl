@@ -1,5 +1,6 @@
 const { escapeHtml } = require('../utils/html');
 const { getCopyright, getBlogTitle, getSettings } = require('../config');
+const APP_VERSION = require('../../package.json').version;
 
 const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, copyright, meta, pendingComments, pendingMessages, showRandom }) =>  {
     const copyrightText = copyright !== undefined ? copyright : getCopyright();
@@ -62,11 +63,12 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="${escapeHtml(blogTitle)}">
     <meta name="theme-color" content="#1a1a1a">
+    <meta name="app-version" content="${escapeHtml(APP_VERSION)}">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
-    <link rel="stylesheet" href="/styles.css?v=44">
+    <link rel="stylesheet" href="/styles.css?v=45">
     <script>(function(){var t=localStorage.getItem('theme');var b='${escapeHtml(lightThemeBg)}';if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');document.documentElement.style.backgroundColor='#000000';}else{document.documentElement.style.backgroundColor=b;}})()</script>
 </head>
 <body>
@@ -204,7 +206,7 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
         }
     });
     </script>
-    <script src="/app.js?v=44"></script>
+    <script src="/app.js?v=45"></script>
 </body>
 </html>
 `;
