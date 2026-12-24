@@ -323,6 +323,19 @@ test('Settings API Keys UI uses separate blocks, two-step lifecycle actions, opt
     const restoreDeleteFn = /function restoreDeletedApiKey\(id, key, index, message\) \{([\s\S]*?)\n        \}/.exec(html);
     assert.ok(restoreDeleteFn, 'restoreDeletedApiKey found');
     assert.match(restoreDeleteFn[1], /apiKeysState\.keys\.splice\(pos, 0, key\)/);
+    assert.ok(html.includes('function collapseRowUp(row)'), 'row collapse helper present');
+    assert.ok(html.includes('ROW_COLLAPSE_MS = 250'));
+    assert.ok(html.includes("prefers-reduced-motion: reduce"));
+    assert.ok(html.includes('.api-key-row'));
+    assert.match(revokeFn[1], /const collapse = collapseRowUp\(row\);|var collapse = collapseRowUp\(row\);/);
+    assert.match(revokeFn[1], /collapse\.done\.then/);
+    assert.match(revokeFn[1], /collapse\.cancel\(\)/);
+    assert.match(deleteFn[1], /var collapse = collapseRowUp\(row\);/);
+    assert.match(deleteFn[1], /collapse\.done\.then/);
+    assert.match(deleteFn[1], /collapse\.cancel\(\)/);
+    assert.ok(html.includes('var pageCollapse = collapseRowUp(pageRow);'));
+    assert.ok(html.includes('pageCollapse.done.then'));
+    assert.ok(html.includes('pageCollapse.cancel();'));
 });
 
 // --- Capabilities & scopes -------------------------------------------------

@@ -795,14 +795,28 @@ router.get('/settings', requireOwner, (req, res) => {
         function deleteCustomPage(id, el){
             if(el.dataset.confirming==='true'){
                 el.textContent='deleting...';
+                el.disabled = true;
+                var pageRow = el.closest('.custom-pages-row');
+                var pageCollapse = collapseRowUp(pageRow);
                 fetch('/api/custom-pages/' + encodeURIComponent(id),{ method:'DELETE' })
                 .then(function(r){ return r.json(); }).then(function(data){
                     if(data.success){
-                        customPagesData = customPagesData.filter(function(p){ return p.id!==id; });
+                        pageCollapse.done.then(function(){
+                            customPagesData = customPagesData.filter(function(p){ return p.id!==id; });
+                            renderCustomPages();
+                            rebuildCustomPageMenus();
+                        });
+                    } else {
+                        pageCollapse.cancel();
                         renderCustomPages();
                         rebuildCustomPageMenus();
-                    } else { el.textContent='delete'; el.dataset.confirming=''; setStatus('customPagesStatus', data.error||'Failed', false); }
-                }).catch(function(){ el.textContent='delete'; el.dataset.confirming=''; });
+                        setStatus('customPagesStatus', data.error||'Failed', false);
+                    }
+                }).catch(function(){
+                    pageCollapse.cancel();
+                    renderCustomPages();
+                    rebuildCustomPageMenus();
+                });
                 return;
             }
             el.textContent='Confirm';
@@ -828,6 +842,86 @@ router.get('/settings', requireOwner, (req, res) => {
             }).catch(function(){ setStatus('customPagesStatus','Failed',false); });
         }
         renderCustomPages();
+
+        // Collapse a row out of the list before removing it, matching the
+        // post/article/comment delete motion. Safe to cancel on request failure.
+        var ROW_COLLAPSE_MS = 250;
+        function collapseRowUp(row) {
+            var settled = false;
+            var timers = [];
+            var resolveDone;
+            var done = new Promise(function(resolve) { resolveDone = resolve; });
+            function clearTimers() {
+                timers.forEach(function(t) { clearTimeout(t); });
+                timers = [];
+            }
+            function finish() {
+                if (settled) return;
+                settled = true;
+                clearTimers();
+                if (row && row.isConnected) row.remove();
+                resolveDone(true);
+            }
+            function cancel() {
+                if (settled) return false;
+                settled = true;
+                clearTimers();
+                if (row) {
+                    row.style.transition = '';
+                    row.style.opacity = '';
+                    row.style.maxHeight = '';
+                    row.style.marginTop = '';
+                    row.style.marginBottom = '';
+                    row.style.paddingTop = '';
+                    row.style.paddingBottom = '';
+                    row.style.borderBottomWidth = '';
+                    row.style.overflow = '';
+                }
+                resolveDone(false);
+                return true;
+            }
+            if (!row || !row.isConnected) {
+                finish();
+                return { done: done, cancel: function() { return false; } };
+            }
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                finish();
+                return { done: done, cancel: cancel };
+            }
+            row.style.overflow = 'hidden';
+            row.style.maxHeight = row.offsetHeight + 'px';
+            row.style.transition = 'opacity 0.2s ease, max-height 0.2s ease, margin 0.2s ease, padding 0.2s ease, border-bottom-width 0.2s ease';
+            row.style.opacity = '0';
+            timers.push(setTimeout(function() {
+                if (settled) return;
+                row.style.maxHeight = '0';
+                row.style.marginTop = '0';
+                row.style.marginBottom = '0';
+                row.style.paddingTop = '0';
+                row.style.paddingBottom = '0';
+                row.style.borderBottomWidth = '0';
+            }, 50));
+            timers.push(setTimeout(finish, ROW_COLLAPSE_MS));
+            return { done: done, cancel: cancel };
+        }
+        function apiKeyDomRow(id) {
+            var list = document.getElementById('apiKeysList');
+            if (!list) return null;
+            var rows = list.querySelectorAll('.api-key-row[data-key-id]');
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i].getAttribute('data-key-id') === id) return rows[i];
+            }
+            return null;
+        }
+        function markApiKeyRowBusy(row, label) {
+            if (!row) return;
+            var btn = row.querySelector('[data-key-action]');
+            if (btn) {
+                btn.disabled = true;
+                btn.setAttribute('aria-busy', 'true');
+                btn.textContent = label;
+            }
+        }
 
         // API Keys
         var apiKeyScopesEl = document.getElementById('apiKeyScopes');
@@ -1186,11 +1280,14 @@ router.get('/settings', requireOwner, (req, res) => {
             var key = apiKeyFind(id);
             if (!key) return;
             var previousRevokedAt = key.revokedAt || null;
+            var row = apiKeyDomRow(id);
             apiKeysState.pending[id] = 'revoking';
             key.revokedAt = Date.now();
             apiKeysState.loaded = true;
             apiKeysState.mutationSeq++;
-            renderApiKeys();
+            markApiKeyRowBusy(row, 'Revoking…');
+            var collapse = collapseRowUp(row);
+            if (!row) renderApiKeys();
             fetch('/api/settings/api-keys/' + encodeURIComponent(id) + '/revoke', {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -1206,13 +1303,17 @@ router.get('/settings', requireOwner, (req, res) => {
                     }
                     delete apiKeysState.pending[id];
                     apiKeysState.mutationSeq++;
-                    renderApiKeys();
-                    setApiKeysStatus('Key revoked.', false);
+                    collapse.done.then(function() {
+                        renderApiKeys();
+                        setApiKeysStatus('Key revoked.', false);
+                    });
                 } else {
+                    collapse.cancel();
                     restoreRevokedApiKey(id, previousRevokedAt, (result.data && result.data.error) || 'Could not revoke key.');
                 }
             })
             .catch(function() {
+                collapse.cancel();
                 restoreRevokedApiKey(id, previousRevokedAt, 'Could not revoke key.');
             });
         }
@@ -1239,11 +1340,14 @@ router.get('/settings', requireOwner, (req, res) => {
             }
             if (index === -1) return;
             var removed = apiKeysState.keys[index];
+            var row = apiKeyDomRow(id);
             apiKeysState.pending[id] = 'deleting';
             apiKeysState.keys.splice(index, 1);
             apiKeysState.loaded = true;
             apiKeysState.mutationSeq++;
-            renderApiKeys();
+            markApiKeyRowBusy(row, 'Deleting…');
+            var collapse = collapseRowUp(row);
+            if (!row) renderApiKeys();
             fetch('/api/settings/api-keys/' + encodeURIComponent(id), {
                 method: 'DELETE',
                 credentials: 'same-origin',
@@ -1255,13 +1359,17 @@ router.get('/settings', requireOwner, (req, res) => {
                 if (result.ok && result.data && result.data.success) {
                     delete apiKeysState.pending[id];
                     apiKeysState.mutationSeq++;
-                    renderApiKeys();
-                    setApiKeysStatus('Key deleted permanently.', false);
+                    collapse.done.then(function() {
+                        renderApiKeys();
+                        setApiKeysStatus('Key deleted permanently.', false);
+                    });
                 } else {
+                    collapse.cancel();
                     restoreDeletedApiKey(id, removed, index, (result.data && result.data.error) || 'Could not delete key.');
                 }
             })
             .catch(function() {
+                collapse.cancel();
                 restoreDeletedApiKey(id, removed, index, 'Could not delete key.');
             });
         }

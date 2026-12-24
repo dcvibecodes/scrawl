@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.11.0**
+**Version 4.11.1**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -304,6 +304,10 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
 - Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
+
+### Version 4.11.1
+
+- **Deleting rows slide up** — API key delete/revoke and Custom Pages delete now use the same 200ms opacity/max-height/margin/padding collapse as post and comment deletion. API key revoke collapses out of the active group before rendering in the muted revoked group; permanent delete collapses before leaving the list. The animation cancels and restores the row if the request fails, and skips under `prefers-reduced-motion`.
 
 ### Version 4.11.0
 
