@@ -649,6 +649,7 @@ textarea:focus,
 [data-theme="dark"] .app-update-card .app-update-reload, [data-theme="dark"] .app-update-ready { background: var(--text-main); border-color: var(--text-main); color: var(--bg-body); }
 .app-update-card button:disabled, .app-update-ready:disabled { opacity: 0.6; cursor: default; }
 .app-update-ready { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6001; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); white-space: nowrap; }
+.app-update-ready[hidden] { display: none; }
 .app-update-card .app-update-reload-hint { margin: -6px 0 14px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--separator-color)); border-radius: 8px; background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--text-main); font-size: 0.8rem; line-height: 1.5; }
 .app-update-card .app-update-reload-hint[hidden] { display: none; }
 

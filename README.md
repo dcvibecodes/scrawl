@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.12.0**
+**Version 4.12.1**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -280,6 +280,10 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 ---
 
 ## Changelog
+
+### Version 4.12.1
+
+- **Update-ready pill no longer appears with the update dialog** — `.app-update-ready[hidden] { display: none; }` added so the hidden pill stays hidden while the **Scrawl updated** modal is open; Scrawl's generic `button { display: inline-block; }` had been overriding the browser's `[hidden]` rule. Cache busting: `styles.css?v=49`, service worker `scrawl-v49`. Tests: main 131 + demo 131 pass.
 
 ### Version 4.12.0
 

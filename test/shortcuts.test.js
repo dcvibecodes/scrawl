@@ -27,7 +27,7 @@ test('layout loads shortcuts.js and renders the hidden sheet without changing vi
     const layout = fs.readFileSync(path.join(ROOT, 'src/templates/layout.js'), 'utf8');
     assert.ok(layout.includes('/shortcuts.js?v=48'));
     assert.ok(layout.includes('/app.js?v=48'));
-    assert.ok(layout.includes('/styles.css?v=48'));
+    assert.ok(layout.includes('/styles.css?v=49'));
     assert.ok(layout.includes('id="shortcutsOverlay" hidden'));
     assert.ok(layout.includes('data-owner="true"'));
     assert.ok(layout.includes('data-new-post-href="/posts"'));
