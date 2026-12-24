@@ -223,54 +223,61 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- API Keys -->
             <div class="settings-section" id="apiKeysSection">
                 <h3>API Keys</h3>
-                <p class="settings-hint">Let an external assistant read content, prepare drafts and make approved changes. Keys grant technical access only — they are not permission to publish or edit without your approval each time.</p>
+                <p class="settings-hint">Let an external assistant read content, prepare drafts and make approved changes. Keys grant technical access only — review changes yourself.</p>
 
-                <div id="apiKeyReveal" class="api-key-reveal" hidden>
-                    <p class="api-key-reveal-title">Copy this key now — it is shown once and cannot be recovered.</p>
-                    <code id="apiKeyRevealValue" class="api-key-secret"></code>
-                    <div class="api-key-reveal-actions">
-                        <button type="button" class="comment-submit-btn" onclick="copyApiKey(this)">Copy key</button>
-                        <button type="button" class="back-link api-key-dismiss" onclick="dismissApiKeyReveal()">I saved it</button>
-                    </div>
-                    <p class="api-key-warning">Store it in your password manager or local secret store. Never put it in a URL, browser storage, screenshots or public code.</p>
+                <div class="api-key-block api-key-existing-block">
+                    <h4 class="api-key-list-heading">Existing keys</h4>
+                    <div id="apiKeysList"><p class="settings-hint" style="font-size:0.85rem;">Loading keys…</p></div>
+                    <span class="settings-status" id="apiKeysStatus" role="status" aria-live="polite"></span>
                 </div>
 
-                <div class="api-key-create">
-                    <label class="api-key-field-label" for="apiKeyLabel">Label</label>
-                    <input type="text" id="apiKeyLabel" maxlength="60" placeholder="e.g. Writing assistant" class="comment-author-input api-key-label-input" autocomplete="off">
-                    <label class="api-key-field-label" for="apiKeyExpiry">Expiry</label>
-                    <select id="apiKeyExpiry" class="comment-author-input api-key-expiry">
-                        <option value="0">Never</option>
-                        <option value="7">7 days</option>
-                        <option value="30">30 days</option>
-                        <option value="90">90 days</option>
-                        <option value="180">180 days</option>
-                        <option value="365">365 days</option>
-                    </select>
-                    <div class="api-key-field-label" style="margin-top:14px;">Permissions</div>
-                    <div class="api-key-scope-list" id="apiKeyScopes">
-                        ${apiKeys.SCOPES.map(function(scope) {
-                            const checked = apiKeys.READ_ONLY_SCOPES.includes(scope.name) ? 'checked' : '';
-                            return `<label class="api-key-scope">
-                                <input type="checkbox" value="${escapeHtml(scope.name)}" ${checked}>
-                                <span class="api-key-scope-text">
-                                    <span class="api-key-scope-name">${escapeHtml(scope.label)}</span>
-                                    <span class="settings-desc">${escapeHtml(scope.description)}</span>
-                                </span>
-                            </label>`;
-                        }).join('')}
+                <div class="api-key-block api-key-create-block">
+                    <h4 class="api-key-list-heading">Create a key</h4>
+                    <div id="apiKeyReveal" class="api-key-reveal" hidden>
+                        <p class="api-key-reveal-title">Copy this key now — it is shown once and cannot be recovered.</p>
+                        <code id="apiKeyRevealValue" class="api-key-secret"></code>
+                        <div class="api-key-reveal-actions">
+                            <button type="button" class="comment-submit-btn" onclick="copyApiKey(this)">Copy key</button>
+                            <button type="button" class="back-link api-key-dismiss" onclick="dismissApiKeyReveal()">I saved it</button>
+                        </div>
+                        <p class="api-key-warning">Store it in your password manager or local secret store. Never put it in a URL, browser storage, screenshots or public code.</p>
                     </div>
-                    <div class="api-key-create-actions">
-                        <button type="button" class="comment-submit-btn" id="createApiKeyBtn" onclick="createApiKey()">Create key</button>
-                        <span class="settings-status" id="apiKeyStatus" aria-live="polite"></span>
+                    <div class="api-key-create">
+                        <label class="api-key-field-label" for="apiKeyLabel">Label</label>
+                        <input type="text" id="apiKeyLabel" maxlength="60" placeholder="e.g. Writing assistant" class="comment-author-input api-key-label-input" autocomplete="off">
+                        <label class="api-key-field-label" for="apiKeyExpiry">Expiry</label>
+                        <select id="apiKeyExpiry" class="comment-author-input api-key-expiry">
+                            <option value="0">Never</option>
+                            <option value="7">7 days</option>
+                            <option value="30">30 days</option>
+                            <option value="90">90 days</option>
+                            <option value="180">180 days</option>
+                            <option value="365">365 days</option>
+                        </select>
+                        <div class="api-key-field-label" style="margin-top:14px;">Permissions</div>
+                        <div class="api-key-scope-list" id="apiKeyScopes">
+                            ${apiKeys.SCOPES.map(function(scope) {
+                                const checked = apiKeys.READ_ONLY_SCOPES.includes(scope.name) ? 'checked' : '';
+                                return `<label class="api-key-scope">
+                                    <input type="checkbox" value="${escapeHtml(scope.name)}" ${checked}>
+                                    <span class="api-key-scope-text">
+                                        <span class="api-key-scope-name">${escapeHtml(scope.label)}</span>
+                                        <span class="settings-desc">${escapeHtml(scope.description)}</span>
+                                    </span>
+                                </label>`;
+                            }).join('')}
+                        </div>
+                        <div class="api-key-create-actions">
+                            <button type="button" class="comment-submit-btn" id="createApiKeyBtn" onclick="createApiKey()">Create key</button>
+                            <span class="settings-status" id="apiKeyStatus" aria-live="polite"></span>
+                        </div>
                     </div>
                 </div>
 
-                <h4 class="api-key-list-heading">Existing keys</h4>
-                <div id="apiKeysList"><p class="settings-hint" style="font-size:0.85rem;">Loading…</p></div>
-
-                <h4 class="api-key-list-heading">Recent API activity</h4>
-                <div id="apiKeyAudit"><p class="settings-hint" style="font-size:0.85rem;">Loading…</p></div>
+                <div class="api-key-block api-key-activity-block">
+                    <h4 class="api-key-list-heading">Recent API activity</h4>
+                    <div id="apiKeyAudit"><p class="settings-hint" style="font-size:0.85rem;">Loading activity…</p></div>
+                </div>
             </div>
 
 
@@ -831,11 +838,28 @@ router.get('/settings', requireOwner, (req, res) => {
             'articles:publish': ['articles:read'],
             'posts:publish': ['posts:read']
         };
+        var API_KEY_CONFIRM_MS = 4000;
+        var apiKeysState = {
+            keys: [],
+            loaded: false,
+            loading: false,
+            loadError: '',
+            loadSeq: 0,
+            mutationSeq: 0,
+            pending: {}
+        };
+        var apiKeyAuditState = {
+            events: [],
+            loaded: false,
+            loading: false,
+            error: '',
+            seq: 0
+        };
         function apiKeyScopeInputs() {
-            return Array.prototype.slice.call(apiKeyScopesEl.querySelectorAll('input[type="checkbox"]'));
+            return apiKeyScopesEl ? Array.prototype.slice.call(apiKeyScopesEl.querySelectorAll('input[type="checkbox"]')) : [];
         }
         function syncApiKeyScopes(changed) {
-            if (!changed) return;
+            if (!changed || !apiKeyScopesEl) return;
             var scope = changed.value;
             if (changed.checked) {
                 (apiKeyDepends[scope] || []).forEach(function(dep) {
@@ -867,39 +891,126 @@ router.get('/settings', requireOwner, (req, res) => {
             el.classList.toggle('is-error', !!isError);
             el.style.color = '';
         }
+        function setApiKeysStatus(text, isError) {
+            var el = document.getElementById('apiKeysStatus');
+            if (!el) return;
+            el.textContent = text || '';
+            el.classList.toggle('is-error', !!isError);
+            if (!isError && text) {
+                var expected = text;
+                setTimeout(function() {
+                    if (el.textContent === expected) {
+                        el.textContent = '';
+                        el.classList.remove('is-error');
+                    }
+                }, 4000);
+            }
+        }
+        function apiKeyStatusOf(k) {
+            if (k.revokedAt) return 'revoked';
+            if (k.expiresAt && k.expiresAt <= Date.now()) return 'expired';
+            return 'active';
+        }
+        function apiKeyFind(id) {
+            for (var i = 0; i < apiKeysState.keys.length; i++) {
+                if (apiKeysState.keys[i].id === id) return apiKeysState.keys[i];
+            }
+            return null;
+        }
+        function apiKeyErrorHtml(message, retryHandler) {
+            return '<div class="api-key-load-error">'
+                + '<span class="settings-hint is-error">' + escapeCustomHtml(message) + '</span>'
+                + '<button type="button" class="back-link api-key-retry" onclick="' + retryHandler + '()">Retry</button>'
+                + '</div>';
+        }
+        function apiKeyRowHtml(k) {
+            var status = apiKeyStatusOf(k);
+            var scopes = (k.scopes || []).length ? (k.scopes || []).join(' · ') : 'no permissions';
+            var metaHtml = (status === 'revoked'
+                ? 'revoked ' + escapeCustomHtml(apiKeyDate(k.revokedAt)) + ' &middot; '
+                : '')
+                + 'created ' + escapeCustomHtml(apiKeyDate(k.createdAt))
+                + ' &middot; last used ' + escapeCustomHtml(k.lastUsedAt ? apiKeyDate(k.lastUsedAt) : 'never')
+                + ' &middot; expires ' + escapeCustomHtml(k.expiresAt ? apiKeyDate(k.expiresAt) : 'never');
+            var actionHtml;
+            if (apiKeysState.pending[k.id] === 'revoking') {
+                actionHtml = '<button type="button" class="delete-btn" disabled aria-busy="true">Revoking…</button>';
+            } else if (status === 'revoked') {
+                actionHtml = '<button type="button" class="delete-btn" data-key-id="' + escapeCustomHtml(k.id) + '" data-key-action="delete" onclick="deleteApiKey(this)">Delete permanently</button>';
+            } else {
+                actionHtml = '<button type="button" class="delete-btn" data-key-id="' + escapeCustomHtml(k.id) + '" data-key-action="revoke" onclick="revokeApiKey(this)">revoke</button>';
+            }
+            return '<div class="api-key-row' + (status === 'active' ? ' api-key-row-active' : ' api-key-row-inactive api-key-row-' + status) + '" data-key-id="' + escapeCustomHtml(k.id) + '" data-key-status="' + status + '">'
+                + '<div class="api-key-row-main">'
+                + '<div class="api-key-row-title">' + escapeCustomHtml(k.label)
+                + ' <span class="api-key-badge api-key-badge-' + status + '">' + status + '</span></div>'
+                + '<div class="api-key-meta">' + escapeCustomHtml(k.masked || '') + '</div>'
+                + '<div class="api-key-meta">' + escapeCustomHtml(scopes) + '</div>'
+                + '<div class="api-key-meta">' + metaHtml + '</div>'
+                + '</div>'
+                + '<div class="api-key-row-actions">' + actionHtml + '</div>'
+                + '</div>';
+        }
         function renderApiKeys(keys) {
             var list = document.getElementById('apiKeysList');
             if (!list) return;
-            if (!keys.length) {
-                list.innerHTML = '<p class="settings-hint" style="font-size:0.85rem;">No API keys yet.</p>';
+            if (Array.isArray(keys)) {
+                apiKeysState.keys = keys;
+                apiKeysState.loaded = true;
+            }
+            var errorHtml = apiKeysState.loadError
+                ? apiKeyErrorHtml(apiKeysState.loadError, 'loadApiKeys')
+                : '';
+            if (!apiKeysState.loaded) {
+                if (apiKeysState.loading) {
+                    list.innerHTML = '<p class="settings-hint" style="font-size:0.85rem;">Loading keys…</p>';
+                } else if (apiKeysState.loadError) {
+                    list.innerHTML = errorHtml;
+                } else {
+                    list.innerHTML = '<p class="settings-hint" style="font-size:0.85rem;">Loading keys…</p>';
+                }
                 return;
             }
-            list.innerHTML = keys.map(function(k) {
-                var status = k.revokedAt ? 'revoked' : (k.expiresAt && k.expiresAt <= Date.now() ? 'expired' : 'active');
-                return '<div class="api-key-row' + (status === 'active' ? '' : ' api-key-row-inactive') + '">'
-                    + '<div class="api-key-row-main">'
-                    + '<div class="api-key-row-title">' + escapeCustomHtml(k.label)
-                    + ' <span class="api-key-badge api-key-badge-' + status + '">' + status + '</span></div>'
-                    + '<div class="api-key-meta">' + escapeCustomHtml(k.masked) + '</div>'
-                    + '<div class="api-key-meta">' + escapeCustomHtml((k.scopes || []).join(' · ')) + '</div>'
-                    + '<div class="api-key-meta">created ' + escapeCustomHtml(apiKeyDate(k.createdAt))
-                    + ' &middot; last used ' + escapeCustomHtml(k.lastUsedAt ? apiKeyDate(k.lastUsedAt) : 'never')
-                    + ' &middot; expires ' + escapeCustomHtml(k.expiresAt ? apiKeyDate(k.expiresAt) : 'never') + '</div>'
-                    + '</div>'
-                    + '<div class="api-key-row-actions">'
-                    + (k.revokedAt ? '' : '<button type="button" class="delete-btn" data-key-id="' + escapeCustomHtml(k.id) + '" onclick="revokeApiKey(this)">revoke</button>')
-                    + '</div>'
-                    + '</div>';
-            }).join('');
+            if (!apiKeysState.keys.length) {
+                list.innerHTML = errorHtml + '<p class="settings-hint" style="font-size:0.85rem;">No API keys yet.</p>';
+                return;
+            }
+            var activeKeys = [];
+            var inactiveKeys = [];
+            apiKeysState.keys.forEach(function(k) {
+                if (apiKeyStatusOf(k) === 'active') activeKeys.push(k);
+                else inactiveKeys.push(k);
+            });
+            var html = errorHtml;
+            if (activeKeys.length) {
+                html += '<div class="api-key-group api-key-group-active" data-key-group="active">'
+                    + activeKeys.map(apiKeyRowHtml).join('') + '</div>';
+            }
+            if (inactiveKeys.length) {
+                html += '<div class="api-key-group api-key-group-inactive" data-key-group="inactive">'
+                    + inactiveKeys.map(apiKeyRowHtml).join('') + '</div>';
+            }
+            list.innerHTML = html;
         }
         function renderApiKeyAudit(events) {
             var el = document.getElementById('apiKeyAudit');
             if (!el) return;
-            if (!events.length) {
-                el.innerHTML = '<p class="settings-hint" style="font-size:0.85rem;">No API activity yet.</p>';
+            if (Array.isArray(events)) {
+                apiKeyAuditState.events = events;
+                apiKeyAuditState.loaded = true;
+            }
+            var errorHtml = apiKeyAuditState.error
+                ? apiKeyErrorHtml(apiKeyAuditState.error, 'loadApiKeyAudit')
+                : '';
+            if (!apiKeyAuditState.loaded) {
+                el.innerHTML = errorHtml || '<p class="settings-hint" style="font-size:0.85rem;">Loading activity…</p>';
                 return;
             }
-            el.innerHTML = events.map(function(e) {
+            if (!apiKeyAuditState.events.length) {
+                el.innerHTML = errorHtml + '<p class="settings-hint" style="font-size:0.85rem;">No API activity yet.</p>';
+                return;
+            }
+            el.innerHTML = errorHtml + apiKeyAuditState.events.map(function(e) {
                 return '<div class="api-key-audit-row">'
                     + '<span class="api-key-audit-action">' + escapeCustomHtml(e.action) + '</span>'
                     + '<span class="api-key-meta">' + escapeCustomHtml(e.key_label)
@@ -909,21 +1020,69 @@ router.get('/settings', requireOwner, (req, res) => {
                     + '</div>';
             }).join('');
         }
+        function parseApiJson(r) {
+            return r.json().then(function(data) {
+                return { ok: r.ok, status: r.status, data: data };
+            }, function() {
+                return { ok: false, status: r.status, data: null };
+            });
+        }
         function loadApiKeys() {
-            fetch('/api/settings/api-keys?t=' + Date.now(), { cache: 'no-store', headers: { 'Accept': 'application/json' } })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data.success) renderApiKeys(data.keys || []);
-                else document.getElementById('apiKeysList').innerHTML = '<p class="settings-hint is-error">Could not load keys.</p>';
+            if (apiKeysState.loading) return;
+            var seq = ++apiKeysState.loadSeq;
+            var revisionAtStart = apiKeysState.mutationSeq;
+            apiKeysState.loading = true;
+            apiKeysState.loadError = '';
+            renderApiKeys();
+            fetch('/api/settings/api-keys?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(parseApiJson)
+            .then(function(result) {
+                if (seq !== apiKeysState.loadSeq) return;
+                apiKeysState.loading = false;
+                if (result.ok && result.data && result.data.success) {
+                    if (revisionAtStart === apiKeysState.mutationSeq || !apiKeysState.keys.length) {
+                        apiKeysState.keys = result.data.keys || [];
+                    }
+                    apiKeysState.loaded = true;
+                    apiKeysState.loadError = '';
+                } else {
+                    apiKeysState.loadError = (result.data && result.data.error) || 'Could not load keys.';
+                }
+                renderApiKeys();
             })
             .catch(function() {
-                var list = document.getElementById('apiKeysList');
-                if (list) list.innerHTML = '<p class="settings-hint is-error">Could not load keys.</p>';
+                if (seq !== apiKeysState.loadSeq) return;
+                apiKeysState.loading = false;
+                apiKeysState.loadError = 'Could not load keys.';
+                renderApiKeys();
             });
-            fetch('/api/settings/api-keys/audit/recent?limit=8&t=' + Date.now(), { cache: 'no-store', headers: { 'Accept': 'application/json' } })
-            .then(function(r) { return r.json(); })
-            .then(function(data) { if (data.success) renderApiKeyAudit(data.events || []); })
-            .catch(function() {});
+        }
+        function loadApiKeyAudit() {
+            if (apiKeyAuditState.loading) return;
+            var seq = ++apiKeyAuditState.seq;
+            apiKeyAuditState.loading = true;
+            apiKeyAuditState.error = '';
+            renderApiKeyAudit();
+            fetch('/api/settings/api-keys/audit/recent?limit=8&t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(parseApiJson)
+            .then(function(result) {
+                if (seq !== apiKeyAuditState.seq) return;
+                apiKeyAuditState.loading = false;
+                if (result.ok && result.data && result.data.success) {
+                    apiKeyAuditState.events = result.data.events || [];
+                    apiKeyAuditState.loaded = true;
+                    apiKeyAuditState.error = '';
+                } else {
+                    apiKeyAuditState.error = (result.data && result.data.error) || 'Could not load activity.';
+                }
+                renderApiKeyAudit();
+            })
+            .catch(function() {
+                if (seq !== apiKeyAuditState.seq) return;
+                apiKeyAuditState.loading = false;
+                apiKeyAuditState.error = 'Could not load activity.';
+                renderApiKeyAudit();
+            });
         }
         function createApiKey() {
             var label = document.getElementById('apiKeyLabel').value.trim();
@@ -931,12 +1090,14 @@ router.get('/settings', requireOwner, (req, res) => {
             var scopes = apiKeyScopeInputs().filter(function(el) { return el.checked; }).map(function(el) { return el.value; });
             if (!label) { apiKeyStatus('Label is required.', true); document.getElementById('apiKeyLabel').focus(); return; }
             if (!scopes.length) { apiKeyStatus('Choose at least one permission.', true); return; }
+            if (btn.disabled) return;
             var original = btn.textContent;
             btn.textContent = 'Creating…';
             btn.disabled = true;
             apiKeyStatus('', false);
             fetch('/api/settings/api-keys', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-Scrawl-CSRF': '1'
@@ -947,18 +1108,33 @@ router.get('/settings', requireOwner, (req, res) => {
                     expires_days: parseInt(document.getElementById('apiKeyExpiry').value, 10) || 0
                 })
             })
-            .then(function(r) { return r.json().then(function(data) { return { status: r.status, data: data }; }); })
+            .then(parseApiJson)
             .then(function(result) {
                 btn.textContent = original;
                 btn.disabled = false;
-                if (result.data.success) {
+                if (result.ok && result.data && result.data.success && result.data.key) {
+                    var created = result.data;
+                    var localKey = {
+                        id: created.id,
+                        label: created.label,
+                        masked: created.masked || ((created.prefix || '') + '••••••••'),
+                        scopes: created.scopes || [],
+                        createdAt: created.created_at,
+                        lastUsedAt: null,
+                        expiresAt: created.expires_at || null,
+                        revokedAt: null
+                    };
+                    if (!apiKeyFind(localKey.id)) apiKeysState.keys.unshift(localKey);
+                    apiKeysState.loaded = true;
+                    apiKeysState.loadError = '';
+                    apiKeysState.mutationSeq++;
                     document.getElementById('apiKeyRevealValue').textContent = result.data.key;
                     document.getElementById('apiKeyReveal').hidden = false;
                     document.getElementById('apiKeyLabel').value = '';
                     apiKeyStatus('Key created. Copy it now.', false);
-                    loadApiKeys();
+                    renderApiKeys();
                 } else {
-                    apiKeyStatus(result.data.error || 'Could not create key.', true);
+                    apiKeyStatus((result.data && result.data.error) || 'Could not create key.', true);
                 }
             })
             .catch(function() {
@@ -983,43 +1159,132 @@ router.get('/settings', requireOwner, (req, res) => {
             document.getElementById('apiKeyRevealValue').textContent = '';
             reveal.hidden = true;
         }
-        function revokeApiKey(btn) {
-            var id = btn.getAttribute('data-key-id');
-            if (btn.dataset.confirming !== 'true') {
-                btn.textContent = 'Confirm';
-                btn.dataset.confirming = 'true';
-                setTimeout(function() {
-                    if (btn.dataset.confirming === 'true') {
-                        btn.textContent = 'revoke';
-                        btn.dataset.confirming = '';
-                    }
-                }, 3000);
+        function armApiKeyConfirm(btn, idleLabel, onConfirm) {
+            if (btn.dataset.confirming === 'true') {
+                btn.dataset.confirming = '';
+                onConfirm();
                 return;
             }
-            btn.textContent = 'revoking…';
-            btn.disabled = true;
+            btn.dataset.confirming = 'true';
+            btn.textContent = 'Confirm';
+            setTimeout(function() {
+                if (btn.dataset.confirming === 'true') {
+                    btn.dataset.confirming = '';
+                    btn.textContent = idleLabel;
+                }
+            }, API_KEY_CONFIRM_MS);
+        }
+        function revokeApiKey(btn) {
+            var id = btn.getAttribute('data-key-id');
+            if (!id || apiKeysState.pending[id]) return;
+            armApiKeyConfirm(btn, 'revoke', function() {
+                performRevokeApiKey(id);
+            });
+        }
+        function performRevokeApiKey(id) {
+            if (apiKeysState.pending[id]) return;
+            var key = apiKeyFind(id);
+            if (!key) return;
+            var previousRevokedAt = key.revokedAt || null;
+            apiKeysState.pending[id] = 'revoking';
+            key.revokedAt = Date.now();
+            apiKeysState.loaded = true;
+            apiKeysState.mutationSeq++;
+            renderApiKeys();
             fetch('/api/settings/api-keys/' + encodeURIComponent(id) + '/revoke', {
                 method: 'POST',
-                headers: { 'X-Scrawl-CSRF': '1' }
+                credentials: 'same-origin',
+                headers: { 'X-Scrawl-CSRF': '1', 'Accept': 'application/json' }
             })
-            .then(function(r) { return r.json().then(function(data) { return { status: r.status, data: data }; }); })
+            .then(parseApiJson)
             .then(function(result) {
-                if (result.data.success) { loadApiKeys(); }
-                else {
-                    btn.textContent = 'revoke';
-                    btn.disabled = false;
-                    btn.dataset.confirming = '';
-                    apiKeyStatus(result.data.error || 'Could not revoke key.', true);
+                if (apiKeysState.pending[id] !== 'revoking') return;
+                var current = apiKeyFind(id);
+                if (result.ok && result.data && result.data.success) {
+                    if (current) {
+                        current.revokedAt = result.data.revoked_at || result.data.revokedAt || current.revokedAt || Date.now();
+                    }
+                    delete apiKeysState.pending[id];
+                    apiKeysState.mutationSeq++;
+                    renderApiKeys();
+                    setApiKeysStatus('Key revoked.', false);
+                } else {
+                    restoreRevokedApiKey(id, previousRevokedAt, (result.data && result.data.error) || 'Could not revoke key.');
                 }
             })
             .catch(function() {
-                btn.textContent = 'revoke';
-                btn.disabled = false;
-                btn.dataset.confirming = '';
-                apiKeyStatus('Could not revoke key.', true);
+                restoreRevokedApiKey(id, previousRevokedAt, 'Could not revoke key.');
             });
         }
-        loadApiKeys();
+        function restoreRevokedApiKey(id, previousRevokedAt, message) {
+            var current = apiKeyFind(id);
+            if (current) current.revokedAt = previousRevokedAt;
+            delete apiKeysState.pending[id];
+            apiKeysState.mutationSeq++;
+            renderApiKeys();
+            setApiKeysStatus(message || 'Could not revoke key.', true);
+        }
+        function deleteApiKey(btn) {
+            var id = btn.getAttribute('data-key-id');
+            if (!id || apiKeysState.pending[id]) return;
+            armApiKeyConfirm(btn, 'Delete permanently', function() {
+                performDeleteApiKey(id);
+            });
+        }
+        function performDeleteApiKey(id) {
+            if (apiKeysState.pending[id]) return;
+            var index = -1;
+            for (var i = 0; i < apiKeysState.keys.length; i++) {
+                if (apiKeysState.keys[i].id === id) { index = i; break; }
+            }
+            if (index === -1) return;
+            var removed = apiKeysState.keys[index];
+            apiKeysState.pending[id] = 'deleting';
+            apiKeysState.keys.splice(index, 1);
+            apiKeysState.loaded = true;
+            apiKeysState.mutationSeq++;
+            renderApiKeys();
+            fetch('/api/settings/api-keys/' + encodeURIComponent(id), {
+                method: 'DELETE',
+                credentials: 'same-origin',
+                headers: { 'X-Scrawl-CSRF': '1', 'Accept': 'application/json' }
+            })
+            .then(parseApiJson)
+            .then(function(result) {
+                if (apiKeysState.pending[id] !== 'deleting') return;
+                if (result.ok && result.data && result.data.success) {
+                    delete apiKeysState.pending[id];
+                    apiKeysState.mutationSeq++;
+                    renderApiKeys();
+                    setApiKeysStatus('Key deleted permanently.', false);
+                } else {
+                    restoreDeletedApiKey(id, removed, index, (result.data && result.data.error) || 'Could not delete key.');
+                }
+            })
+            .catch(function() {
+                restoreDeletedApiKey(id, removed, index, 'Could not delete key.');
+            });
+        }
+        function restoreDeletedApiKey(id, key, index, message) {
+            delete apiKeysState.pending[id];
+            var exists = apiKeysState.keys.some(function(k) { return k.id === id; });
+            if (!exists) {
+                var pos = Math.max(0, Math.min(index, apiKeysState.keys.length));
+                apiKeysState.keys.splice(pos, 0, key);
+            }
+            apiKeysState.mutationSeq++;
+            renderApiKeys();
+            setApiKeysStatus(message || 'Could not delete key.', true);
+        }
+        function startApiKeyLoads() {
+            loadApiKeys();
+            loadApiKeyAudit();
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startApiKeyLoads);
+        } else {
+            startApiKeyLoads();
+        }
         </script>
     `;
 

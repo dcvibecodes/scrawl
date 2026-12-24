@@ -44,6 +44,7 @@ router.post('/', requireSameOriginCsrf, async (req, res) => {
             id: created.id,
             label: created.label,
             prefix: created.prefix,
+            masked: apiKeys.maskedKey({ prefix: created.prefix }),
             scopes: created.scopes,
             created_at: created.createdAt,
             expires_at: created.expiresAt
@@ -59,13 +60,37 @@ router.post('/', requireSameOriginCsrf, async (req, res) => {
 
 router.post('/:id/revoke', requireSameOriginCsrf, async (req, res) => {
     try {
-        const found = await apiKeys.revokeKey(req.params.id);
-        if (!found) {
+        const revoked = await apiKeys.revokeKey(req.params.id);
+        if (!revoked) {
             return res.status(404).json({ success: false, error: 'API key not found.' });
         }
-        res.json({ success: true });
+        res.json({
+            success: true,
+            ok: true,
+            id: revoked.id,
+            revoked_at: revoked.revokedAt
+        });
     } catch (err) {
         res.status(500).json({ success: false, error: 'Could not revoke API key.' });
+    }
+});
+
+router.delete('/:id', requireSameOriginCsrf, async (req, res) => {
+    try {
+        const result = await apiKeys.deleteRevokedKey(req.params.id);
+        if (result.status === 'not_found') {
+            return res.status(404).json({ success: false, error: 'API key not found.' });
+        }
+        if (result.status === 'not_revoked') {
+            return res.status(409).json({
+                success: false,
+                code: 'key_not_revoked',
+                error: 'Revoke the key first.'
+            });
+        }
+        res.json({ success: true, ok: true, id: result.id });
+    } catch (err) {
+        res.status(500).json({ success: false, error: 'Could not delete API key.' });
     }
 });
 

@@ -174,6 +174,157 @@ test('expired and revoked keys fail, and bearer cannot reach owner routes', asyn
     assert.strictEqual(keyRoute.status, 403);
 });
 
+test('revoke returns server revoked_at and a revoked key can be deleted permanently with audit intact', async () => {
+    const made = await createKey('Lifecycle key', ['posts:read', 'posts:publish']);
+    const post = await api(made.key, 'post', '/api/v1/posts')
+        .set(idem())
+        .send({ content_text: 'lifecycle audit post' });
+    assert.strictEqual(post.status, 201, JSON.stringify(post.body));
+
+    const csrfHeaders = {
+        Host: OWNER_HOST,
+        Origin: 'http://' + OWNER_HOST,
+        'X-Scrawl-CSRF': '1'
+    };
+
+    const activeDelete = await agent
+        .delete('/api/settings/api-keys/' + made.id)
+        .set(csrfHeaders);
+    assert.strictEqual(activeDelete.status, 409);
+    assert.strictEqual(activeDelete.body.code, 'key_not_revoked');
+    assert.match(activeDelete.body.error, /revoke the key first/i);
+
+    const missingId = await agent
+        .delete('/api/settings/api-keys/0000000000000000')
+        .set(csrfHeaders);
+    assert.strictEqual(missingId.status, 404);
+
+    const noCsrf = await agent
+        .delete('/api/settings/api-keys/' + made.id)
+        .set('Host', OWNER_HOST)
+        .set('Origin', 'http://' + OWNER_HOST);
+    assert.strictEqual(noCsrf.status, 403);
+
+    const wrongOrigin = await agent
+        .delete('/api/settings/api-keys/' + made.id)
+        .set('Host', OWNER_HOST)
+        .set('Origin', 'https://evil.example')
+        .set('X-Scrawl-CSRF', '1');
+    assert.strictEqual(wrongOrigin.status, 403);
+
+    const revoke = await agent
+        .post('/api/settings/api-keys/' + made.id + '/revoke')
+        .set(csrfHeaders);
+    assert.strictEqual(revoke.status, 200);
+    assert.strictEqual(revoke.body.success, true);
+    assert.strictEqual(revoke.body.ok, true);
+    assert.strictEqual(revoke.body.id, made.id);
+    assert.ok(Number.isFinite(revoke.body.revoked_at), 'revoke returns server revoked_at');
+
+    const revokeAgain = await agent
+        .post('/api/settings/api-keys/' + made.id + '/revoke')
+        .set(csrfHeaders);
+    assert.strictEqual(revokeAgain.status, 200);
+    assert.strictEqual(revokeAgain.body.revoked_at, revoke.body.revoked_at);
+
+    const revokedApi = await api(made.key, 'get', '/api/v1/capabilities');
+    assert.strictEqual(revokedApi.status, 401);
+    assert.strictEqual(revokedApi.body.error.code, 'revoked_key');
+
+    const noCsrfRevoked = await agent
+        .delete('/api/settings/api-keys/' + made.id)
+        .set('Host', OWNER_HOST)
+        .set('Origin', 'http://' + OWNER_HOST);
+    assert.strictEqual(noCsrfRevoked.status, 403);
+    const wrongOriginRevoked = await agent
+        .delete('/api/settings/api-keys/' + made.id)
+        .set('Host', OWNER_HOST)
+        .set('Origin', 'https://evil.example')
+        .set('X-Scrawl-CSRF', '1');
+    assert.strictEqual(wrongOriginRevoked.status, 403);
+
+    const del = await agent
+        .delete('/api/settings/api-keys/' + made.id)
+        .set(csrfHeaders);
+    assert.strictEqual(del.status, 200);
+    assert.strictEqual(del.body.success, true);
+    assert.strictEqual(del.body.ok, true);
+    assert.strictEqual(del.body.id, made.id);
+
+    const delAgain = await agent
+        .delete('/api/settings/api-keys/' + made.id)
+        .set(csrfHeaders);
+    assert.strictEqual(delAgain.status, 404);
+
+    const list = await agent.get('/api/settings/api-keys').set('Host', OWNER_HOST);
+    assert.ok(!list.body.keys.some((k) => k.id === made.id), 'deleted key never reappears');
+
+    const afterDelete = await api(made.key, 'get', '/api/v1/capabilities');
+    assert.strictEqual(afterDelete.status, 401);
+    assert.strictEqual(afterDelete.body.error.code, 'invalid_key');
+
+    const audit = await agent
+        .get('/api/settings/api-keys/audit/recent?limit=50')
+        .set('Host', OWNER_HOST);
+    assert.strictEqual(audit.status, 200);
+    assert.ok(audit.body.events.some((e) =>
+        e.key_id === made.id && e.key_label === 'Lifecycle key' && e.action === 'post.create'
+    ), 'audit rows keep the snapshotted key id and label after deletion');
+
+    const bearerKey = (await createKey('Bearer delete probe', ['posts:read'])).key;
+    const bearerDelete = await api(bearerKey, 'delete', '/api/settings/api-keys/' + made.id)
+        .set('Host', OWNER_HOST)
+        .set('Origin', 'http://' + OWNER_HOST)
+        .set('X-Scrawl-CSRF', '1');
+    assert.strictEqual(bearerDelete.status, 403);
+});
+
+test('Settings API Keys UI uses separate blocks, two-step lifecycle actions, optimistic updates and async load retry', async () => {
+    const res = await agent.get('/settings').set('Host', OWNER_HOST);
+    assert.strictEqual(res.status, 200);
+    const html = res.text;
+    assert.ok(html.includes('api-key-existing-block'));
+    assert.ok(html.includes('api-key-create-block'));
+    assert.ok(html.includes('api-key-activity-block'));
+    const existingStart = html.indexOf('api-key-existing-block');
+    const createStart = html.indexOf('api-key-create-block');
+    const activityStart = html.indexOf('api-key-activity-block');
+    assert.ok(existingStart < createStart && createStart < activityStart);
+    const createBlock = html.slice(createStart, activityStart);
+    assert.ok(createBlock.includes('id="apiKeyReveal"'), 'one-time reveal lives only in the create block');
+    assert.ok(!html.slice(existingStart, createStart).includes('apiKeyReveal'));
+    assert.ok(html.includes('Delete permanently'));
+    assert.ok(html.includes('API_KEY_CONFIRM_MS = 4000'));
+    assert.ok(html.includes('loadSeq'));
+    assert.ok(html.includes('Loading keys…'));
+    assert.ok(html.includes('api-key-retry'));
+    assert.ok(html.includes('Retry'));
+    assert.ok(html.includes('loadApiKeys'));
+    assert.ok(html.includes('loadApiKeyAudit'));
+    assert.ok(html.includes("method: 'DELETE'"));
+    assert.ok(html.includes("headers: { 'X-Scrawl-CSRF': '1', 'Accept': 'application/json' }"));
+
+    const createFn = /function createApiKey\(\) \{([\s\S]*?)\n        \}/.exec(html);
+    assert.ok(createFn, 'createApiKey found');
+    assert.doesNotMatch(createFn[1], /loadApiKeys/, 'create adds the returned key locally');
+    assert.match(createFn[1], /apiKeysState\.keys\.unshift\(localKey\)/);
+    const revokeFn = /function performRevokeApiKey\(id\) \{([\s\S]*?)\n        \}/.exec(html);
+    assert.ok(revokeFn, 'performRevokeApiKey found');
+    assert.doesNotMatch(revokeFn[1], /loadApiKeys/, 'revoke does not refetch the list');
+    assert.match(revokeFn[1], /apiKeysState\.pending\[id\] = 'revoking';[\s\S]*?key\.revokedAt = Date\.now\(\);[\s\S]*?renderApiKeys\(\);[\s\S]*?fetch\(/);
+    const restoreRevokeFn = /function restoreRevokedApiKey\(id, previousRevokedAt, message\) \{([\s\S]*?)\n        \}/.exec(html);
+    assert.ok(restoreRevokeFn, 'restoreRevokedApiKey found');
+    assert.match(restoreRevokeFn[1], /current\.revokedAt = previousRevokedAt;/);
+    const deleteFn = /function performDeleteApiKey\(id\) \{([\s\S]*?)\n        \}/.exec(html);
+    assert.ok(deleteFn, 'performDeleteApiKey found');
+    assert.doesNotMatch(deleteFn[1], /loadApiKeys/, 'delete does not refetch the list');
+    assert.match(deleteFn[1], /apiKeysState\.keys\.splice\(index, 1\);[\s\S]*?renderApiKeys\(\);[\s\S]*?fetch\(/);
+    assert.match(deleteFn[1], /method: 'DELETE'/);
+    const restoreDeleteFn = /function restoreDeletedApiKey\(id, key, index, message\) \{([\s\S]*?)\n        \}/.exec(html);
+    assert.ok(restoreDeleteFn, 'restoreDeletedApiKey found');
+    assert.match(restoreDeleteFn[1], /apiKeysState\.keys\.splice\(pos, 0, key\)/);
+});
+
 // --- Capabilities & scopes -------------------------------------------------
 test('capabilities describes versions, scopes and limits', async () => {
     const key = (await createKey('Caps', ['posts:read', 'articles:read'])).key;

@@ -183,13 +183,34 @@ async function revokeKey(id) {
     const db = getDb();
     const row = await db.get('SELECT id, revoked_at FROM api_keys WHERE id = ?', [id]);
     if (!row) return null;
-    if (!row.revoked_at) {
+    let revokedAt = row.revoked_at;
+    if (!revokedAt) {
+        revokedAt = Date.now();
         await runWrite(
-            'UPDATE api_keys SET revoked_at = ? WHERE id = ?',
-            [Date.now(), id]
+            'UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL',
+            [revokedAt, id]
         );
+        // Reconcile with the stored value in case a concurrent revoke won.
+        const current = await db.get('SELECT revoked_at FROM api_keys WHERE id = ?', [id]);
+        if (current && current.revoked_at) revokedAt = current.revoked_at;
     }
-    return true;
+    return { id: row.id, revokedAt };
+}
+
+// Permanently remove a revoked key row. The key's audit rows store a snapshot
+// of key_id and key_label (there is no foreign key), so they remain intact and
+// useful after deletion. Delete only revoked rows; active keys must be revoked
+// first. Authentication still loads the key row, so a deleted key can never
+// authenticate or reappear in the list.
+async function deleteRevokedKey(id) {
+    const result = await runWrite(
+        'DELETE FROM api_keys WHERE id = ? AND revoked_at IS NOT NULL',
+        [id]
+    );
+    if (result && result.changes > 0) return { status: 'deleted', id };
+    const row = await getDb().get('SELECT id, revoked_at FROM api_keys WHERE id = ?', [id]);
+    if (!row) return { status: 'not_found' };
+    return { status: 'not_revoked' };
 }
 
 // Returns { key } on success or { reason } on failure. Reasons:
@@ -236,6 +257,7 @@ module.exports = {
     createKey,
     listKeys,
     revokeKey,
+    deleteRevokedKey,
     verifyKey,
     touchKey,
     parseKey,

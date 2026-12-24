@@ -166,7 +166,7 @@ test('editor pages use the new asset version and the service worker cache is bum
     const fresh = await agent.get('/articles/new');
     assert.ok(fresh.text.includes('/article-editor.js?v=46'));
     const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v46'/);
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v47'/);
     assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
     assert.match(sw, /skipWaiting/);
     assert.match(sw, /clients\.claim/);
@@ -174,6 +174,59 @@ test('editor pages use the new asset version and the service worker cache is bum
     const settings = await agent.get('/settings');
     assert.ok(settings.text.includes("cache: 'no-store'"));
     assert.ok(settings.text.includes('/api/settings/api-keys?t='));
+});
+
+// --- Update prompt reload hardening ----------------------------------------
+test('update prompt uses a 5s watchdog, cache-busted hard reload, SKIP_WAITING and Reloading feedback', async () => {
+    const home = await agent.get('/');
+    assert.strictEqual(home.status, 200);
+    assert.ok(home.text.includes('/styles.css?v=47'));
+    assert.ok(home.text.includes('/app.js?v=47'));
+    assert.ok(home.text.includes('<meta name="app-version"'));
+
+    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+    assert.match(js, /var UPDATE_RELOAD_WATCHDOG_MS = 5000;/);
+    const clearReload = /function clearReloadParamFromUrl\(\) \{([\s\S]*?)\n        \}/.exec(js);
+    assert.ok(clearReload, 'clearReloadParamFromUrl found');
+    assert.match(clearReload[1], /url\.searchParams\.delete\('_scrawl_reload'\)/);
+    assert.match(clearReload[1], /window\.history\.replaceState/);
+    assert.match(js, /clearReloadParamFromUrl\(\);\s*checkVersion\(\);/);
+
+    const hardReload = /function hardReload\(\) \{([\s\S]*?)\n        \}/.exec(js);
+    assert.ok(hardReload, 'hardReload found');
+    assert.match(hardReload[1], /navigator\.serviceWorker\.register\(swUrl, \{ scope: '\/' \}\)/);
+    assert.match(hardReload[1], /registration\.update\(\)/);
+    assert.match(hardReload[1], /next\.searchParams\.set\('_scrawl_reload', String\(Date\.now\(\)\)\)/);
+    assert.match(hardReload[1], /window\.location\.replace\(target\)/);
+    assert.match(hardReload[1], /ready\.disabled = true;\s*markButtonBusy\(ready\);/);
+    assert.match(hardReload[1], /UPDATE_RELOAD_WATCHDOG_MS/);
+    assert.doesNotMatch(hardReload[1], /controllerchange|window\.location\.reload\(/, 'update reload does not wait on controllerchange or call reload()');
+
+    const resetReload = /function resetUpdateReloadState\(\) \{([\s\S]*?)\n        \}/.exec(js);
+    assert.ok(resetReload, 'resetUpdateReloadState found');
+    assert.match(resetReload[1], /reloadButton\.disabled = false;\s*clearButtonBusy\(reloadButton\);/);
+    assert.match(resetReload[1], /ready\.disabled = false;\s*clearButtonBusy\(ready\);/);
+    assert.match(resetReload[1], /hint\.hidden = false/);
+    assert.match(resetReload[1], /showPrompt\(updateState\.version\)/);
+
+    assert.match(js, /function markButtonBusy\(button\)/);
+    assert.match(js, /function clearButtonBusy\(button\)/);
+    assert.match(js, /data-update-reload-hint hidden/);
+    assert.match(js, /class="app-update-reload" data-busy-label="Reloading…">Reload now<\/button>/);
+    assert.match(js, /ready\.setAttribute\('data-busy-label', 'Reloading…'\)/);
+    assert.match(js, /function activateRegistration\(registration\)/);
+    assert.match(js, /postMessage\(\{ type: 'SKIP_WAITING' \}\)/);
+    assert.match(js, /class="app-update-later">Later<\/button>/);
+    assert.match(js, /Scrawl updated/);
+    assert.match(js, /event\.key === 'Escape'/);
+
+    const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v47'/);
+    assert.match(sw, /addEventListener\('message', function \(event\) \{\s*if \(event\.data && event\.data\.type === 'SKIP_WAITING'\) \{\s*self\.skipWaiting\(\);\s*\}\s*\}\);/s, 'service worker handles SKIP_WAITING messages');
+
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+    assert.match(css, /\.app-update-card \.app-update-reload-hint \{[^}]*border:\s*1px solid color-mix\(in srgb, var\(--danger\) 28%, var\(--separator-color\)\);/s);
+    assert.match(css, /\.app-update-ready \{[^}]*position:\s*fixed;[^}]*top:\s*calc\(8px \+ env\(safe-area-inset-top\)\);[^}]*z-index:\s*6001;/s);
 });
 
 // --- C5: concurrency --------------------------------------------------------

@@ -211,12 +211,15 @@ never reachable with a bearer key:
 
 - `GET /api/settings/api-keys`
 - `POST /api/settings/api-keys` (`label`, `scopes`, `expires_days`)
-- `POST /api/settings/api-keys/:id/revoke`
+- `POST /api/settings/api-keys/:id/revoke` (returns the server `revoked_at`)
+- `DELETE /api/settings/api-keys/:id` (revoked keys only; active keys return 409 `key_not_revoked` / "Revoke the key first.")
 - `GET /api/settings/api-keys/audit/recent`
 
 Secrets are 32 random bytes, shown once, stored only as a keyed hash. Lists show
-a masked identifier. Revocation is immediate. Keys cannot create other keys,
-change scopes, revoke other keys or read account secrets.
+a masked identifier. Revocation is immediate. Deleting a revoked key removes
+only the key row; audit rows keep the snapshotted key id and label and cannot
+authenticate. Keys cannot create other keys, change scopes, revoke other keys or
+read account secrets.
 
 ## Migration / rollback note
 

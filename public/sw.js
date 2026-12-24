@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scrawl-v46';
+const CACHE_NAME = 'scrawl-v47';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -24,6 +24,14 @@ self.addEventListener('activate', (event) => {
       );
     }).then(() => self.clients.claim())
   );
+});
+
+// Allow the page's update reload to activate a newly installed worker
+// immediately instead of waiting for the next navigation.
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {

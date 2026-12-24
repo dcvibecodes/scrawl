@@ -548,10 +548,22 @@
 
     // App update prompt: check the server version and offer a real full reload.
     (function initAppUpdatePrompt() {
+        var UPDATE_RELOAD_WATCHDOG_MS = 5000;
         var meta = document.querySelector('meta[name="app-version"]');
         var loadedVersion = meta ? String(meta.getAttribute('content') || '').trim() : '';
         if (!loadedVersion) return;
-        var updateState = { version: '', dismissed: false, checking: false, reloading: false, overlay: null, ready: null };
+        var updateState = { version: '', dismissed: false, checking: false, reloading: false, overlay: null, ready: null, reloadWatchdog: null };
+        function markButtonBusy(button) {
+            if (!button) return;
+            if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent;
+            button.textContent = button.dataset.busyLabel || 'Reloading…';
+            button.setAttribute('aria-busy', 'true');
+        }
+        function clearButtonBusy(button) {
+            if (!button) return;
+            if (button.dataset.idleLabel) button.textContent = button.dataset.idleLabel;
+            button.removeAttribute('aria-busy');
+        }
         function ensureUi() {
             if (updateState.overlay) return;
             var overlay = document.createElement('div');
@@ -560,13 +572,15 @@
             overlay.innerHTML = '<div class="app-update-card" role="alertdialog" aria-modal="true" aria-labelledby="app-update-title" aria-describedby="app-update-desc">' +
                 '<h2 id="app-update-title">Scrawl updated</h2>' +
                 '<p id="app-update-desc">A new version is ready. Reload to get the latest features and fixes. If you are typing unsaved text, finish it first — reloading clears it.</p>' +
-                '<div class="app-update-actions"><button type="button" class="app-update-later">Later</button><button type="button" class="app-update-reload">Reload now</button></div></div>';
+                '<p class="app-update-reload-hint" data-update-reload-hint hidden>Reload is taking too long. Tap <strong>Reload now</strong> again, or close and reopen Scrawl.</p>' +
+                '<div class="app-update-actions"><button type="button" class="app-update-later">Later</button><button type="button" class="app-update-reload" data-busy-label="Reloading…">Reload now</button></div></div>';
             document.body.appendChild(overlay);
             var ready = document.createElement('button');
             ready.type = 'button';
             ready.className = 'app-update-ready';
             ready.hidden = true;
             ready.textContent = 'Update ready — Reload';
+            ready.setAttribute('data-busy-label', 'Reloading…');
             document.body.appendChild(ready);
             overlay.querySelector('.app-update-later').addEventListener('click', dismissPrompt);
             overlay.querySelector('.app-update-reload').addEventListener('click', hardReload);
@@ -582,13 +596,21 @@
         }
         function showPrompt(version) {
             if (!version || String(version) === loadedVersion) return;
-            if (updateState.version && updateState.version !== String(version)) updateState.dismissed = false;
+            if (updateState.version && updateState.version !== String(version)) {
+                updateState.dismissed = false;
+                if (updateState.overlay) {
+                    var oldHint = updateState.overlay.querySelector('[data-update-reload-hint]');
+                    if (oldHint) oldHint.hidden = true;
+                }
+            }
             updateState.version = String(version);
             ensureUi();
             if (updateState.reloading) return;
             if (updateState.dismissed) { updateState.ready.hidden = false; return; }
             updateState.overlay.hidden = false;
             updateState.ready.hidden = true;
+            var hint = updateState.overlay.querySelector('[data-update-reload-hint]');
+            if (hint) hint.hidden = true;
             if (!typingNow()) {
                 var button = updateState.overlay.querySelector('.app-update-reload');
                 if (button) button.focus({ preventScroll: true });
@@ -616,27 +638,97 @@
                 }
             }
         }
+        function clearReloadParamFromUrl() {
+            try {
+                var url = new URL(location.href);
+                if (!url.searchParams.has('_scrawl_reload')) return;
+                url.searchParams.delete('_scrawl_reload');
+                var clean = url.pathname + (url.search || '') + url.hash;
+                if (window.history && typeof window.history.replaceState === 'function') {
+                    window.history.replaceState(window.history.state, '', clean);
+                }
+            } catch (error) {
+                /* keep the URL if history is unavailable */
+            }
+        }
+        function resetUpdateReloadState() {
+            updateState.reloading = false;
+            if (updateState.reloadWatchdog) {
+                window.clearTimeout(updateState.reloadWatchdog);
+                updateState.reloadWatchdog = null;
+            }
+            ensureUi();
+            var modal = updateState.overlay;
+            var reloadButton = modal ? modal.querySelector('.app-update-reload') : null;
+            if (reloadButton) {
+                reloadButton.disabled = false;
+                clearButtonBusy(reloadButton);
+            }
+            var ready = updateState.ready;
+            if (ready) {
+                ready.disabled = false;
+                clearButtonBusy(ready);
+            }
+            if (modal && modal.hidden && updateState.version) {
+                updateState.dismissed = false;
+                showPrompt(updateState.version);
+            }
+            var hint = modal ? modal.querySelector('[data-update-reload-hint]') : null;
+            if (hint) hint.hidden = false;
+        }
         function hardReload() {
             if (updateState.reloading) return;
             updateState.reloading = true;
             ensureUi();
-            var reloadButton = updateState.overlay.querySelector('.app-update-reload');
-            if (reloadButton) { reloadButton.disabled = true; reloadButton.textContent = 'Reloading…'; }
-            if (updateState.ready) updateState.ready.disabled = true;
-            var reloaded = false;
-            function reload() { if (!reloaded) { reloaded = true; window.location.reload(); } }
+            var modal = updateState.overlay;
+            var reloadButton = modal ? modal.querySelector('.app-update-reload') : null;
+            var hint = modal ? modal.querySelector('[data-update-reload-hint]') : null;
+            if (hint) hint.hidden = true;
+            if (reloadButton) {
+                reloadButton.disabled = true;
+                markButtonBusy(reloadButton);
+            }
+            var ready = updateState.ready;
+            if (ready) {
+                ready.disabled = true;
+                markButtonBusy(ready);
+            }
             if ('serviceWorker' in navigator) {
                 var targetVersion = updateState.version || loadedVersion;
                 var swUrl = '/sw.js' + (targetVersion ? '?v=' + encodeURIComponent(targetVersion) : '');
-                navigator.serviceWorker.addEventListener('controllerchange', function() { setTimeout(reload, 40); }, { once: true });
-                navigator.serviceWorker.register(swUrl).then(function(registration) {
-                    activateRegistration(registration);
-                    if (typeof registration.update === 'function') {
-                        return registration.update().then(function() { activateRegistration(registration); }).catch(function() {});
-                    }
-                }).catch(function() {});
+                try {
+                    navigator.serviceWorker.register(swUrl, { scope: '/' }).then(function(registration) {
+                        activateRegistration(registration);
+                        if (typeof registration.update === 'function') {
+                            return registration.update().then(function() { activateRegistration(registration); }).catch(function() {});
+                        }
+                    }).catch(function() {});
+                } catch (error) {
+                    /* navigation still works if service workers are unavailable */
+                }
             }
-            window.setTimeout(reload, 1200);
+            if (updateState.reloadWatchdog) {
+                window.clearTimeout(updateState.reloadWatchdog);
+                updateState.reloadWatchdog = null;
+            }
+            updateState.reloadWatchdog = window.setTimeout(function() {
+                updateState.reloadWatchdog = null;
+                if (!updateState.reloading) return;
+                resetUpdateReloadState();
+            }, UPDATE_RELOAD_WATCHDOG_MS);
+            var target = location.href;
+            try {
+                var next = new URL(location.href);
+                next.searchParams.set('_scrawl_reload', String(Date.now()));
+                target = next.href;
+            } catch (error) {
+                /* fall back to the current URL */
+            }
+            try {
+                window.location.replace(target);
+            } catch (error) {
+                window.location.href = target;
+            }
         }
         function checkVersion() {
             if (updateState.checking || updateState.reloading) return;
@@ -653,11 +745,18 @@
                 dismissPrompt();
             }
         }, true);
+        if ('serviceWorker' in navigator && navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener === 'function') {
+            navigator.serviceWorker.addEventListener('controllerchange', function() {
+                if (updateState.reloading) return;
+                checkVersion();
+            });
+        }
         document.addEventListener('visibilitychange', function() { if (!document.hidden) checkVersion(); });
         window.addEventListener('focus', checkVersion);
         window.addEventListener('pageshow', checkVersion);
         window.addEventListener('online', checkVersion);
         window.setInterval(function() { if (!document.hidden && !updateState.reloading) checkVersion(); }, 60000);
+        clearReloadParamFromUrl();
         checkVersion();
     })();
 

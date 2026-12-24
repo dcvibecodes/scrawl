@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.10.1**
+**Version 4.11.0**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -154,7 +154,7 @@ Scrawl started as a simple microblog — a single-file scratchpad for quick thou
 
 ### Scoped API for assistants
 
-- Create scoped bearer keys in **Settings → API Keys** (label, explicit permissions, optional expiry, one-time secret, masked list, revoke)
+- Create scoped bearer keys in **Settings → API Keys** (label, explicit permissions, optional expiry, one-time secret, masked list, revoke, and permanent delete after revocation)
 - Read posts/published articles, keep drafts private, create drafts, make precise edits (including title-only), and publish only through an explicit transition
 - Exact saved article HTML round-trips; supplied HTML uses the same sanitizer plus unsafe-link rejection
 - `If-Match` revisions, required `Idempotency-Key` retries, cursor pagination, structured errors, per-key/IP rate limits and an owner-visible mutation audit
@@ -304,6 +304,12 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 - Post edits no longer strand a disabled Update button when native validation rejects an empty post.
 - Unsaved-change detection compares against the loaded content, so untouched existing articles do not prompt; landing and custom-page editors no longer throw.
 - Cache busting: `styles.css?v=37`, `article-editor.js?v=46`, service worker `scrawl-v36`.
+
+### Version 4.11.0
+
+- **API key lifecycle** — revoked keys are grouped in a muted section with a two-step **Delete permanently** action (`DELETE /api/settings/api-keys/:id`, revoked keys only; active keys return `409`). Revoke returns the server `revoked_at`, marks the row revoked immediately, and rolls back on failure; delete removes the row immediately and restores it on failure. Audit history stays intact after key deletion.
+- **Clearer API Keys settings** — separate existing-keys, create-key and recent-activity blocks; one concise explanation; active vs revoked rows; async loading with Retry; no whole-list refetch for create/revoke/delete.
+- **Update reload hardening** — 5-second watchdog, Reloading… feedback on the floating update-ready pill, `_scrawl_reload` cleanup, and service worker `SKIP_WAITING` handling. Cache busting: `styles.css?v=47`, `app.js?v=47`, service worker `scrawl-v47`.
 
 ### Version 4.10.1
 
