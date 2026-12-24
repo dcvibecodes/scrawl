@@ -651,3 +651,16 @@ textarea:focus,
 .app-update-ready { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6001; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); white-space: nowrap; }
 .app-update-card .app-update-reload-hint { margin: -6px 0 14px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--separator-color)); border-radius: 8px; background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--text-main); font-size: 0.8rem; line-height: 1.5; }
 .app-update-card .app-update-reload-hint[hidden] { display: none; }
+
+/* ---------- keyboard shortcuts sheet (reuses the app update modal) ---------- */
+.shortcuts-card { width: min(420px, 100%); max-height: min(85dvh, 680px); overflow-y: auto; }
+.shortcuts-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.shortcuts-head h2 { margin: 0; }
+.shortcuts-card .shortcuts-close { margin-top: 0; min-height: 38px; padding: 0 15px; border-radius: 999px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.shortcuts-list { display: flex; flex-direction: column; gap: 12px; }
+.shortcuts-group { display: flex; flex-direction: column; gap: 4px; }
+.shortcuts-group + .shortcuts-group { padding-top: 12px; border-top: 1px solid var(--separator-color); }
+.shortcuts-group-title { margin: 0 0 2px; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.shortcuts-row { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); align-items: center; gap: 12px; font-size: 0.85rem; line-height: 1.4; color: var(--text-main); }
+.shortcuts-keys { justify-self: start; padding: 2px 7px; border: 1px solid var(--separator-color); border-radius: 5px; background: color-mix(in srgb, var(--text-main) 4%, transparent); color: var(--text-main); font-family: inherit; font-size: 0.75rem; font-weight: 500; line-height: 1.4; white-space: nowrap; }
+.shortcuts-action { min-width: 0; color: var(--text-muted); }

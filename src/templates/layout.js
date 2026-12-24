@@ -68,10 +68,10 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
-    <link rel="stylesheet" href="/styles.css?v=47">
+    <link rel="stylesheet" href="/styles.css?v=48">
     <script>(function(){var t=localStorage.getItem('theme');var b='${escapeHtml(lightThemeBg)}';if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');document.documentElement.style.backgroundColor='#000000';}else{document.documentElement.style.backgroundColor=b;}})()</script>
 </head>
-<body>
+<body${isOwner ? ' data-owner="true"' : ''}${isOwner && showPosts ? ' data-new-post-href="/posts"' : ''}>
     <header>
         <div>
             <h1 style="margin-bottom:4px;">
@@ -206,7 +206,17 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
         }
     });
     </script>
-    <script src="/app.js?v=47"></script>
+    <div class="app-update-overlay shortcuts-overlay" id="shortcutsOverlay" hidden>
+        <div class="app-update-card shortcuts-card" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+            <div class="shortcuts-head">
+                <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+                <button type="button" class="app-update-later shortcuts-close" id="shortcutsClose">Close</button>
+            </div>
+            <div class="shortcuts-list" id="shortcutsList"></div>
+        </div>
+    </div>
+    <script src="/shortcuts.js?v=48"></script>
+    <script src="/app.js?v=48"></script>
 </body>
 </html>
 `;

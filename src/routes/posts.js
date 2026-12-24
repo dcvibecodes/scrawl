@@ -142,7 +142,7 @@ async function renderPostsFeed(req, res) {
                 });
                 </script>
                 <div class="char-counter" id="char-counter">0 words &middot; 0 characters</div>
-                <div class="shortcut-hint">Shortcuts: <kbd>N</kbd> = new post &middot; <kbd>/</kbd> = search</div>
+                <div class="shortcut-hint">Shortcuts: <kbd>N</kbd> = new post &middot; <kbd>/</kbd> or <kbd>&#8984;K</kbd> = search &middot; <kbd>?</kbd> = shortcuts</div>
                 <div class="publish-row">
                     <button type="submit">Post</button>
                 </div>
@@ -191,19 +191,6 @@ async function renderPostsFeed(req, res) {
                     charCounter.textContent = words + ' words \\u00b7 ' + chars + ' characters';
                 });
             }
-
-            document.addEventListener('keydown', function(e) {
-                if (e.metaKey || e.ctrlKey || e.altKey) return;
-                var t = e.target;
-                var tag = t && t.tagName ? t.tagName.toLowerCase() : '';
-                if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                if (t && (t.isContentEditable || (t.closest && t.closest('[contenteditable="true"]')))) return;
-                if (e.key === 'n' || e.key === 'N') {
-                    e.preventDefault();
-                    var box = document.getElementById('main-publish-box');
-                    if (box) box.focus();
-                }
-            });
 
             if (publishBox) {
                 document.addEventListener('click', function(e) {

@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.11.1**
+**Version 4.12.0**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -280,6 +280,14 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 ---
 
 ## Changelog
+
+### Version 4.12.0
+
+- **Keyboard shortcuts sheet** — press `?` to open an in-app card listing Scrawl's shortcuts for the current viewer (owner-only writing keys stay hidden on public pages). Escape, backdrop click or Close dismisses it; the card reuses the existing app-update modal and pill button styling in every theme and at phone width.
+- **One shortcut definition** — added `public/shortcuts.js` as the single source of truth for key matching and the sheet. `Cmd/Ctrl+K` now opens search from anywhere (including inside a field); `/` stays as a secondary shortcut. `N` focuses the new-post box on the feed, or opens `/posts?compose=1` from other owner pages. `Esc` backs out one layer (dialog, discard bar, mobile menu, menu dropdown, search).
+- **Editor save** — `Cmd/Ctrl+Enter` publishes or saves the open editor: article new/edit, landing and custom-page editors, post edit, and the feed publish box. Plain Enter keeps its normal typing behavior.
+- **Typing and touch unchanged** — single-key shortcuts ignore inputs, textareas, selects and contenteditable fields, respect IME composition, and add no visible phone UI.
+- **Cache busting** — `styles.css?v=48`, `shortcuts.js?v=48`, `app.js?v=48`, service worker `scrawl-v48`; version 4.12.0.
 
 ### Unreleased — quiet interface polish
 

@@ -162,6 +162,7 @@
                 if (q) window.location.href = '/?q=' + encodeURIComponent(q);
             }
             if (e.key === 'Escape') {
+                e.preventDefault();
                 closeSearch(true);
             }
         });
@@ -191,23 +192,233 @@
         });
     }
 
-    // Escape closes whichever overlay is open
-    document.addEventListener('keydown', function(e) {
-        if (e.key !== 'Escape') return;
+    function escapeMenuDropdown(restoreFocus) {
+        if (!menuDropdown || !menuDropdown.classList.contains('open')) return false;
+        menuDropdown.classList.remove('open');
+        if (menuBtn) {
+            menuBtn.setAttribute('aria-expanded', 'false');
+            if (restoreFocus) menuBtn.focus();
+        }
+        return true;
+    }
+
+    // Keyboard shortcuts use public/shortcuts.js as their single source of truth
+    // for matching and for the shortcuts sheet.
+    var shortcutsOverlay = document.getElementById('shortcutsOverlay');
+    var shortcutsList = document.getElementById('shortcutsList');
+    var shortcutsClose = document.getElementById('shortcutsClose');
+    var shortcutsReturnFocus = null;
+
+    function shortcutsOwner() {
+        return !!(document.body && document.body.getAttribute('data-owner') === 'true');
+    }
+
+    function shortcutsIsMac() {
+        return /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
+    }
+
+    function shortcutItems() {
+        var source = (window.ScrawlShortcuts && Array.isArray(window.ScrawlShortcuts.groups))
+            ? window.ScrawlShortcuts.groups : [];
+        var items = [];
+        source.forEach(function(group) {
+            (group.items || []).forEach(function(item) {
+                if (!item || !item.match) return;
+                if (item.ownerOnly && !shortcutsOwner()) return;
+                items.push(item);
+            });
+        });
+        return items;
+    }
+
+    function matchOne(match, event) {
+        if (!match || match.context) return false;
+        var mod = event.metaKey || event.ctrlKey;
+        if (match.mod) {
+            if (!mod || event.altKey || event.shiftKey) return false;
+        } else {
+            if (mod || event.altKey) return false;
+            if (event.shiftKey && match.key !== '?') return false;
+        }
+        if (match.code && event.code) return event.code === match.code;
+        if (match.key === 'Escape') return event.key === 'Escape';
+        return String(event.key || '').toLowerCase() === String(match.key || '').toLowerCase();
+    }
+
+    function shortcutMatches(item, event) {
+        if (matchOne(item.match, event)) return true;
+        if (Array.isArray(item.also) && item.also.some(function(alias) { return matchOne(alias, event); })) return true;
+        return false;
+    }
+
+    function shortcutsOpen() {
+        return !!(shortcutsOverlay && !shortcutsOverlay.hidden);
+    }
+
+    function renderShortcutsSheet() {
+        if (!shortcutsList) return;
+        shortcutsList.textContent = '';
+        var source = (window.ScrawlShortcuts && Array.isArray(window.ScrawlShortcuts.groups))
+            ? window.ScrawlShortcuts.groups : [];
+        source.forEach(function(group) {
+            var items = (group.items || []).filter(function(item) {
+                return item && !(item.ownerOnly && !shortcutsOwner());
+            });
+            if (!items.length) return;
+            var section = document.createElement('section');
+            section.className = 'shortcuts-group';
+            var title = document.createElement('h3');
+            title.className = 'shortcuts-group-title';
+            title.textContent = group.title || '';
+            section.appendChild(title);
+            items.forEach(function(item) {
+                var row = document.createElement('div');
+                row.className = 'shortcuts-row';
+                var keys = document.createElement('kbd');
+                keys.className = 'shortcuts-keys';
+                keys.textContent = shortcutsIsMac() ? item.mac : item.other;
+                var action = document.createElement('span');
+                action.className = 'shortcuts-action';
+                action.textContent = item.action || '';
+                row.appendChild(keys);
+                row.appendChild(action);
+                section.appendChild(row);
+            });
+            shortcutsList.appendChild(section);
+        });
+    }
+
+    function closeShortcuts(restoreFocus) {
+        if (!shortcutsOpen()) return false;
+        shortcutsOverlay.hidden = true;
+        var trigger = shortcutsReturnFocus;
+        shortcutsReturnFocus = null;
+        if (restoreFocus && trigger && typeof trigger.focus === 'function') trigger.focus();
+        return true;
+    }
+
+    function openShortcuts() {
+        if (!shortcutsOverlay) return;
+        if (shortcutsOpen()) return;
+        shortcutsReturnFocus = document.activeElement;
+        escapeMenuDropdown(false);
+        if (mobileMenu && mobileMenu.classList.contains('open')) closeMobileMenu(false);
+        renderShortcutsSheet();
+        shortcutsOverlay.hidden = false;
+        if (shortcutsClose) shortcutsClose.focus();
+    }
+
+    if (shortcutsOverlay) {
+        shortcutsOverlay.addEventListener('click', function(e) {
+            if (e.target === shortcutsOverlay) closeShortcuts(true);
+        });
+    }
+    if (shortcutsClose) {
+        shortcutsClose.addEventListener('click', function() { closeShortcuts(true); });
+    }
+
+    // App Update prompt keeps its own Escape handler; layering below backs out
+    // one Scrawl surface per press.
+    function closeTopScrawlLayer() {
+        if (closeShortcuts(true)) return true;
+        if (discardBar && discardBar.classList.contains('open')) {
+            hideDiscardBar();
+            return true;
+        }
         if (mobileMenu && mobileMenu.classList.contains('open')) {
             closeMobileMenu(true);
-            return;
+            return true;
         }
-        if (menuDropdown && menuDropdown.classList.contains('open')) {
-            menuDropdown.classList.remove('open');
-            if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
-            if (menuBtn) menuBtn.focus();
-            return;
-        }
-        if (searchBarOverlay && searchBarOverlay.classList.contains('open') && searchField && !searchField.value) {
+        if (escapeMenuDropdown(true)) return true;
+        if (searchBarOverlay && searchBarOverlay.classList.contains('open')) {
             closeSearch(true);
+            return true;
+        }
+        return false;
+    }
+
+    function startNewPost() {
+        if (!shortcutsOwner()) return;
+        var box = document.getElementById('main-publish-box');
+        if (box) {
+            box.focus();
+            return;
+        }
+        var href = document.body && document.body.getAttribute('data-new-post-href');
+        if (href) window.location.href = href + '?compose=1';
+    }
+
+    function saveOpenEditor() {
+        var articleSave = document.querySelector('#articleForm .publish-row button');
+        if (articleSave) { articleSave.click(); return true; }
+        var publishBox = document.getElementById('main-publish-box');
+        if (publishBox && publishBox.form) {
+            if (publishBox.form.requestSubmit) publishBox.form.requestSubmit(); else publishBox.form.submit();
+            return true;
+        }
+        var editBox = document.getElementById('edit-box');
+        if (editBox && editBox.form) {
+            if (editBox.form.requestSubmit) editBox.form.requestSubmit(); else editBox.form.submit();
+            return true;
+        }
+        return false;
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.defaultPrevented || e.isComposing || e.repeat) return;
+
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === 'Enter') {
+            if (shortcutsOpen()) return;
+            if (saveOpenEditor()) e.preventDefault();
+            return;
+        }
+
+        var items = shortcutItems();
+        var active = document.activeElement;
+        var inField = isEditingTarget(e.target) || isEditingTarget(active);
+        for (var i = 0; i < items.length; i += 1) {
+            var item = items[i];
+            if (!shortcutMatches(item, e)) continue;
+            if (inField && !item.match.allowInField) continue;
+            if (shortcutsOpen() && item.id !== 'escape') continue;
+            if (item.id === 'search') {
+                e.preventDefault();
+                escapeMenuDropdown(false);
+                if (mobileMenu && mobileMenu.classList.contains('open')) closeMobileMenu(false);
+                openSearch();
+                return;
+            }
+            if (item.id === 'shortcuts') {
+                e.preventDefault();
+                openShortcuts();
+                return;
+            }
+            if (item.id === 'new-post') {
+                e.preventDefault();
+                escapeMenuDropdown(false);
+                if (mobileMenu && mobileMenu.classList.contains('open')) closeMobileMenu(false);
+                startNewPost();
+                return;
+            }
+            if (item.id === 'escape') {
+                if (closeTopScrawlLayer()) e.preventDefault();
+                return;
+            }
         }
     });
+
+    // Focus the composer when N navigated here from another page.
+    (function focusComposerFromQuery() {
+        if (!/[?&]compose=1(?:&|$)/.test(window.location.search)) return;
+        var box = document.getElementById('main-publish-box');
+        if (!box) return;
+        try {
+            var url = new URL(window.location.href);
+            url.searchParams.delete('compose');
+            window.history.replaceState(null, '', url.pathname + (url.search || '') + url.hash);
+        } catch (err) {}
+        box.focus();
+    })();
 
     // Theme toggle (desktop dropdown + mobile menu)
     var toggleBtn = document.getElementById('themeToggle');
@@ -516,6 +727,7 @@
         });
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape' && discardBar && discardBar.classList.contains('open')) {
+                e.preventDefault();
                 hideDiscardBar();
             }
         });
@@ -533,16 +745,6 @@
         bar.classList.add('open');
         bar.querySelector('.discard-bar-stay').focus();
     };
-
-    // Global keyboard shortcut: / to open search (never while editing text)
-    document.addEventListener('keydown', function(e) {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        if (isEditingTarget(e.target)) return;
-        if (e.key === '/') {
-            e.preventDefault();
-            openSearch();
-        }
-    });
 
     if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }
 
