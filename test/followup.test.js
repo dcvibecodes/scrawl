@@ -166,7 +166,7 @@ test('editor pages use the new asset version and the service worker cache is bum
     const fresh = await agent.get('/articles/new');
     assert.ok(fresh.text.includes('/article-editor.js?v=46'));
     const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v49'/);
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v50'/);
     assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
     assert.match(sw, /skipWaiting/);
     assert.match(sw, /clients\.claim/);
@@ -180,8 +180,8 @@ test('editor pages use the new asset version and the service worker cache is bum
 test('update prompt uses a 5s watchdog, cache-busted hard reload, SKIP_WAITING and Reloading feedback', async () => {
     const home = await agent.get('/');
     assert.strictEqual(home.status, 200);
-    assert.ok(home.text.includes('/styles.css?v=49'));
-    assert.ok(home.text.includes('/app.js?v=48'));
+    assert.ok(home.text.includes('/styles.css?v=50'));
+    assert.ok(home.text.includes('/app.js?v=49'));
     assert.ok(home.text.includes('<meta name="app-version"'));
 
     const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
@@ -204,10 +204,17 @@ test('update prompt uses a 5s watchdog, cache-busted hard reload, SKIP_WAITING a
 
     const resetReload = /function resetUpdateReloadState\(\) \{([\s\S]*?)\n        \}/.exec(js);
     assert.ok(resetReload, 'resetUpdateReloadState found');
-    assert.match(resetReload[1], /reloadButton\.disabled = false;\s*clearButtonBusy\(reloadButton\);/);
-    assert.match(resetReload[1], /ready\.disabled = false;\s*clearButtonBusy\(ready\);/);
-    assert.match(resetReload[1], /hint\.hidden = false/);
-    assert.match(resetReload[1], /showPrompt\(updateState\.version\)/);
+    assert.match(resetReload[1], /cancelUpdateReloadAttempt\(\);/);
+    assert.match(resetReload[1], /updateState\.dismissed \|\| \(updateState\.version && updateState\.dismissedVersion === updateState\.version\)/);
+    assert.doesNotMatch(resetReload[1], /showPrompt\(/, 'watchdog never reopens a dismissed prompt');
+    assert.match(js, /var UPDATE_DISMISS_KEY = 'scrawl-update-dismissed-version';/);
+    assert.match(js, /if \(updateState\.dismissedVersion === updateState\.version\) updateState\.dismissed = true;/);
+    assert.match(js, /function cancelUpdateReloadAttempt\(\)/);
+    assert.match(js, /function dismissPrompt\(\) \{[\s\S]*?cancelUpdateReloadAttempt\(\);[\s\S]*?writeDismissedVersion\(updateState\.dismissedVersion\);\s*updateState\.overlay\.hidden = true;\s*[\s\S]*?updateState\.ready\.hidden = false;/s);
+    assert.match(js, /if \(navigator\.onLine === false\)/);
+    assert.match(js, /var UPDATE_OFFLINE_HINT_HTML =/);
+    assert.match(js, /Offline — try again when online/);
+    assert.match(js, /window\.addEventListener\('offline', function\(\) \{[\s\S]*?UPDATE_OFFLINE_HINT_HTML/s);
 
     assert.match(js, /function markButtonBusy\(button\)/);
     assert.match(js, /function clearButtonBusy\(button\)/);
@@ -221,7 +228,7 @@ test('update prompt uses a 5s watchdog, cache-busted hard reload, SKIP_WAITING a
     assert.match(js, /event\.key === 'Escape'/);
 
     const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v49'/);
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v50'/);
     assert.match(sw, /addEventListener\('message', function \(event\) \{\s*if \(event\.data && event\.data\.type === 'SKIP_WAITING'\) \{\s*self\.skipWaiting\(\);\s*\}\s*\}\);/s, 'service worker handles SKIP_WAITING messages');
 
     const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');

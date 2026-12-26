@@ -68,7 +68,7 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
-    <link rel="stylesheet" href="/styles.css?v=49">
+    <link rel="stylesheet" href="/styles.css?v=50">
     <script>(function(){var t=localStorage.getItem('theme');var b='${escapeHtml(lightThemeBg)}';if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');document.documentElement.style.backgroundColor='#000000';}else{document.documentElement.style.backgroundColor=b;}})()</script>
 </head>
 <body${isOwner ? ' data-owner="true"' : ''}${isOwner && showPosts ? ' data-new-post-href="/posts"' : ''}>
@@ -216,7 +216,7 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
         </div>
     </div>
     <script src="/shortcuts.js?v=48"></script>
-    <script src="/app.js?v=48"></script>
+    <script src="/app.js?v=49"></script>
 </body>
 </html>
 `;

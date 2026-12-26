@@ -283,6 +283,7 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 
 ### Version 4.12.1
 
+- **Update prompt offline dismiss (4.12.2)** — Later/Dismiss now cancels any in-flight reload attempt and its 5s watchdog, stores the dismissed version in sessionStorage, hides the dialog, and keeps the floating Update ready — Reload pill without ever reopening the dialog for the same version. Clicking Reload now offline shows an inline offline note instead of spinning/navigating; the watchdog restores buttons/retry hint only while the dialog is still open. Demo mirrored.
 - **Update-ready pill no longer appears with the update dialog** — `.app-update-ready[hidden] { display: none; }` added so the hidden pill stays hidden while the **Scrawl updated** modal is open; Scrawl's generic `button { display: inline-block; }` had been overriding the browser's `[hidden]` rule. Cache busting: `styles.css?v=49`, service worker `scrawl-v49`. Tests: main 131 + demo 131 pass.
 
 ### Version 4.12.0
