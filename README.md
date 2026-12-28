@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.12.1**
+**Version 4.12.3**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -280,6 +280,11 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 ---
 
 ## Changelog
+
+### Version 4.12.3
+
+- **Smooth search slide** — the header search overlay now slides its content with a transform inside an overflow-hidden track (`.search-bar-inner`, `translateX(100%)` → `0` plus opacity `0.22s` / `0.16s`) instead of the old clip-path wipe. Closing still hands off visibility after the slide; reduced motion disables the transition. Demo mirrored.
+- **Cache busting** — `styles.css?v=51`, service worker `scrawl-v51` in Scrawl and Scrawl demo; version 4.12.3.
 
 ### Version 4.12.1
 
