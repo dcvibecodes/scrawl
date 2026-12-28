@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.12.4**
+**Version 4.12.5**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -280,6 +280,12 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 ---
 
 ## Changelog
+
+### Version 4.12.5
+
+- **Fix broken Scrawl JavaScript from 4.12.4** — The update notice copy had an unescaped apostrophe inside a single-quoted JS string, causing `node --check public/app.js` to fail and the entire browser app to stop working (dice, search, menu and delete confirmation). Reworded to `Reloading discards unsaved text.`
+- **Syntax guard** — `npm test` now runs `node --check` on all four public JS files before the Node test suite, so one bad string cannot ship again.
+- **Cache busting** — `app.js?v=51`, service worker `scrawl-v53`; version 4.12.5.
 
 ### Version 4.12.4
 

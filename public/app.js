@@ -787,7 +787,7 @@
             overlay.hidden = true;
             overlay.innerHTML = '<div class="app-update-card" role="alertdialog" aria-modal="true" aria-labelledby="app-update-title" aria-describedby="app-update-desc">' +
                 '<h2 id="app-update-title">Scrawl updated</h2>' +
-                '<p id="app-update-desc">A new version is ready. Reloading discards anything you're typing.</p>' +
+                '<p id="app-update-desc">A new version is ready. Reloading discards unsaved text.</p>' +
                 '<p class="app-update-reload-hint" data-update-reload-hint hidden>Reload is taking too long. Try again.</p>' +
                 '<div class="app-update-actions"><button type="button" class="app-update-later">Later</button><button type="button" class="app-update-reload" data-busy-label="Reloading…">Reload now</button></div></div>';
             document.body.appendChild(overlay);
