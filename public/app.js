@@ -752,8 +752,8 @@
     (function initAppUpdatePrompt() {
         var UPDATE_RELOAD_WATCHDOG_MS = 5000;
         var UPDATE_DISMISS_KEY = 'scrawl-update-dismissed-version';
-        var UPDATE_TIMEOUT_HINT_HTML = 'Reload is taking too long. Tap <strong>Reload now</strong> again, or close and reopen Scrawl.';
-        var UPDATE_OFFLINE_HINT_HTML = 'You’re offline. Keep using Scrawl and dismiss this if you want — Reload now will work when you’re back online.';
+        var UPDATE_TIMEOUT_HINT_HTML = 'Reload is taking too long. Try again.';
+        var UPDATE_OFFLINE_HINT_HTML = 'Offline';
         function readDismissedVersion() {
             try { return window.sessionStorage ? String(window.sessionStorage.getItem(UPDATE_DISMISS_KEY) || '') : ''; } catch (error) { return ''; }
         }
@@ -787,8 +787,8 @@
             overlay.hidden = true;
             overlay.innerHTML = '<div class="app-update-card" role="alertdialog" aria-modal="true" aria-labelledby="app-update-title" aria-describedby="app-update-desc">' +
                 '<h2 id="app-update-title">Scrawl updated</h2>' +
-                '<p id="app-update-desc">A new version is ready. Reload to get the latest features and fixes. If you are typing unsaved text, finish it first — reloading clears it.</p>' +
-                '<p class="app-update-reload-hint" data-update-reload-hint hidden>Reload is taking too long. Tap <strong>Reload now</strong> again, or close and reopen Scrawl.</p>' +
+                '<p id="app-update-desc">A new version is ready. Reloading discards anything you're typing.</p>' +
+                '<p class="app-update-reload-hint" data-update-reload-hint hidden>Reload is taking too long. Try again.</p>' +
                 '<div class="app-update-actions"><button type="button" class="app-update-later">Later</button><button type="button" class="app-update-reload" data-busy-label="Reloading…">Reload now</button></div></div>';
             document.body.appendChild(overlay);
             var ready = document.createElement('button');

@@ -10,37 +10,37 @@ const SCOPES = [
     {
         name: 'posts:read',
         label: 'Read posts',
-        description: 'List and read published short posts.'
+        description: 'Published short posts.'
     },
     {
         name: 'articles:read',
         label: 'Read published articles',
-        description: 'List and read published articles, including exact saved HTML.'
+        description: 'Published articles.'
     },
     {
         name: 'articles:drafts:read',
         label: 'Read drafts (private)',
-        description: 'See draft titles, content, counts and search results. Requires read access to articles.'
+        description: 'Private drafts.'
     },
     {
         name: 'articles:drafts:write',
         label: 'Create and edit drafts',
-        description: 'Create drafts and edit draft articles. Requires draft read access. Never publishes.'
+        description: 'Draft articles only.'
     },
     {
         name: 'articles:published:write',
         label: 'Edit live articles',
-        description: 'Edit already-published articles, including title-only changes. This changes public content.'
+        description: 'Changes go live immediately.'
     },
     {
         name: 'articles:publish',
         label: 'Publish articles',
-        description: 'Move a draft to published. This is a live public change and requires article read access.'
+        description: 'Moves a draft to published.'
     },
     {
         name: 'posts:publish',
         label: 'Publish short posts',
-        description: 'Create and edit short posts. Posts are immediately public. Requires read access to posts.'
+        description: 'Posts go live immediately.'
     }
 ];
 

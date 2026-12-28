@@ -166,7 +166,7 @@ test('editor pages use the new asset version and the service worker cache is bum
     const fresh = await agent.get('/articles/new');
     assert.ok(fresh.text.includes('/article-editor.js?v=46'));
     const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v51'/);
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v52'/);
     assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
     assert.match(sw, /skipWaiting/);
     assert.match(sw, /clients\.claim/);
@@ -181,7 +181,7 @@ test('update prompt uses a 5s watchdog, cache-busted hard reload, SKIP_WAITING a
     const home = await agent.get('/');
     assert.strictEqual(home.status, 200);
     assert.ok(home.text.includes('/styles.css?v=51'));
-    assert.ok(home.text.includes('/app.js?v=49'));
+    assert.ok(home.text.includes('/app.js?v=50'));
     assert.ok(home.text.includes('<meta name="app-version"'));
 
     const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
@@ -228,7 +228,7 @@ test('update prompt uses a 5s watchdog, cache-busted hard reload, SKIP_WAITING a
     assert.match(js, /event\.key === 'Escape'/);
 
     const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v51'/);
+    assert.match(sw, /CACHE_NAME\s*=\s*'scrawl-v52'/);
     assert.match(sw, /addEventListener\('message', function \(event\) \{\s*if \(event\.data && event\.data\.type === 'SKIP_WAITING'\) \{\s*self\.skipWaiting\(\);\s*\}\s*\}\);/s, 'service worker handles SKIP_WAITING messages');
 
     const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');

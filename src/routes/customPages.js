@@ -20,7 +20,7 @@ router.get('/p/:id/edit', requireOwner, async (req, res) => {
     const content = page.content || '';
     const bodyContent = `
         <div style="margin-bottom:12px;">
-            <label for="customPageName" style="display:block;font-size:0.85rem;color:var(--text-muted);margin-bottom:4px;">Page name — appears in the menu (shown lowercased)</label>
+            <label for="customPageName" style="display:block;font-size:0.85rem;color:var(--text-muted);margin-bottom:4px;">Page name (shown lowercase in the menu)</label>
             <input type="text" id="customPageName" value="${safeName}" maxlength="50" placeholder="e.g. About" class="comment-author-input" style="max-width:100%;">
         </div>
         <form id="articleForm" style="margin:0;">
@@ -42,7 +42,7 @@ router.get('/p/:id/edit', requireOwner, async (req, res) => {
                 <button type="button" onclick="toggleHtmlMode()" title="HTML source mode" id="htmlModeBtn">&#60;/&#62;</button>
             </div>
             <div id="article-content" class="article-content-editor" contenteditable="true" data-placeholder="Write your page content...">${content}</div>
-            <div class="editor-hint">Enter = new paragraph · Shift+Enter or ↵ button = line break · Tab = indent list item · Image button, drag-drop, or paste inserts a picture</div>
+            <div class="editor-hint">Shift+Enter for a line break.</div>
             <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
             <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
                 <button type="button" onclick="saveCustomPage(this)">Save</button>

@@ -26,7 +26,7 @@ test('Scrawl shortcuts.js is the single source for search, sheet, new post, esca
 test('layout loads shortcuts.js and renders the hidden sheet without changing visible chrome', () => {
     const layout = fs.readFileSync(path.join(ROOT, 'src/templates/layout.js'), 'utf8');
     assert.ok(layout.includes('/shortcuts.js?v=48'));
-    assert.ok(layout.includes('/app.js?v=49'));
+    assert.ok(layout.includes('/app.js?v=50'));
     assert.ok(layout.includes('/styles.css?v=51'));
     assert.ok(layout.includes('id="shortcutsOverlay" hidden'));
     assert.ok(layout.includes('data-owner="true"'));

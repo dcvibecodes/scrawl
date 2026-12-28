@@ -22,22 +22,21 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- Landing Page -->
             <div class="settings-section">
                 <h3>Landing Page</h3>
-                <p class="settings-hint">Choose what visitors see when they visit your site's home page.</p>
                 <div class="settings-option">
                     <label class="${settings.postsEnabled ? '' : 'settings-disabled'}">
                         <input type="radio" name="landingPage" value="posts" ${settings.landingPage === 'posts' ? 'checked' : ''} ${settings.postsEnabled ? '' : 'disabled'}>
                         Posts
-                        <span class="settings-desc">Short, quick thoughts with no title. Published instantly to your feed.</span>
+                        <span class="settings-desc">Quick, untitled posts.</span>
                     </label>
                     <label class="${settings.articlesEnabled ? '' : 'settings-disabled'}">
                         <input type="radio" name="landingPage" value="articles" ${settings.landingPage === 'articles' ? 'checked' : ''} ${settings.articlesEnabled ? '' : 'disabled'}>
                         Articles
-                        <span class="settings-desc">Long-form writing with titles, rich formatting, and draft support.</span>
+                        <span class="settings-desc">Long-form writing with drafts.</span>
                     </label>
                     <label>
                         <input type="radio" name="landingPage" value="custom" ${settings.landingPage === 'custom' ? 'checked' : ''}>
                         Custom
-                        <span class="settings-desc">A single landing page of your own content, shown as your home page.</span>
+                        <span class="settings-desc">One page you write yourself.</span>
                     </label>
                 </div>
             </div>
@@ -45,22 +44,21 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- Owner Home -->
             <div class="settings-section">
                 <h3>Owner Home Page</h3>
-                <p class="settings-hint">Where you land when you open the app, instead of the public landing page.</p>
+                <p class="settings-hint">When you open Scrawl.</p>
                 <div class="settings-option">
                     <label>
                         <input type="radio" name="ownerHome" value="default" ${settings.ownerHome === 'default' || !settings.ownerHome ? 'checked' : ''}>
                         Same as visitors
-                        <span class="settings-desc">Land on whatever home page visitors see.</span>
                     </label>
                     <label class="${settings.postsEnabled ? '' : 'settings-disabled'}">
                         <input type="radio" name="ownerHome" value="posts" ${settings.ownerHome === 'posts' ? 'checked' : ''} ${settings.postsEnabled ? '' : 'disabled'}>
                         Posts
-                        <span class="settings-desc">Land directly on your posts feed, ready to write.</span>
+                        <span class="settings-desc">Open on Posts.</span>
                     </label>
                     <label class="${settings.articlesEnabled ? '' : 'settings-disabled'}">
                         <input type="radio" name="ownerHome" value="articles" ${settings.ownerHome === 'articles' ? 'checked' : ''} ${settings.articlesEnabled ? '' : 'disabled'}>
                         Articles
-                        <span class="settings-desc">Land directly on your articles list, ready to write.</span>
+                        <span class="settings-desc">Open on Articles.</span>
                     </label>
                 </div>
             </div>
@@ -68,17 +66,16 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- Content -->
             <div class="settings-section">
                 <h3>Content</h3>
-                <p class="settings-hint">Control which sections are visible on your site.</p>
                 <div class="settings-option">
                     <label>
                         <input type="checkbox" id="postsEnabled" ${settings.postsEnabled ? 'checked' : ''}>
                         Enable posts
-                        <span class="settings-desc">Show your quick posts feed. Disabling hides posts from the menu and home page.</span>
+                        <span class="settings-desc">Hides posts from the menu and home.</span>
                     </label>
                     <label>
                         <input type="checkbox" id="articlesEnabled" ${settings.articlesEnabled ? 'checked' : ''}>
                         Enable articles
-                        <span class="settings-desc">Show your long-form articles. Disabling hides articles from the menu and home page.</span>
+                        <span class="settings-desc">Hides articles from the menu and home.</span>
                     </label>
                 </div>
             </div>
@@ -86,40 +83,38 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- Features -->
             <div class="settings-section">
                 <h3>Features</h3>
-                <p class="settings-hint">Toggle interactive features on your site.</p>
                 <div class="settings-option">
                     <label>
                         <input type="checkbox" id="commentsOnPostsEnabled" ${settings.commentsOnPostsEnabled ? 'checked' : ''}>
                         Enable comments on posts
-                        <span class="settings-desc">Allow readers to comment on your posts. Disabling hides the comment link and discussion section.</span>
+                        <span class="settings-desc">Hides the comment section.</span>
                     </label>
                     <label>
                         <input type="checkbox" id="commentsOnArticlesEnabled" ${settings.commentsOnArticlesEnabled ? 'checked' : ''}>
                         Enable comments on articles
-                        <span class="settings-desc">Allow readers to comment on your articles. Disabling hides the discussion section.</span>
+                        <span class="settings-desc">Hides the comment section.</span>
                     </label>
                     <label>
                         <input type="checkbox" id="contactEnabled" ${settings.contactEnabled ? 'checked' : ''}>
                         Enable contact page
-                        <span class="settings-desc">Show your contact page so visitors can send you messages. Disabling hides it from the menu (messages are never deleted).</span>
+                        <span class="settings-desc">Hides the contact page. Messages are kept.</span>
                     </label>
                 </div>
                 <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:15px;">
                     <button type="button" class="comment-submit-btn" onclick="savePreferences(event)">Save preferences</button>
                     <span class="settings-status" id="preferencesStatus" role="status" aria-live="polite"></span>
                 </div>
-                <p class="settings-hint" style="margin:8px 0 0;">These four sections save together.</p>
             </div>
 
             <!-- Custom Pages -->
             <div class="settings-section">
                 <h3>Custom Pages <span id="customPagesCount" style="font-weight:normal;color:var(--text-muted);font-size:0.85rem;"></span></h3>
-                <p class="settings-hint">Add up to 5 pages with your own content. Each appears in the menu after Home and before Articles.</p>
+                <p class="settings-hint">Add up to 5 pages to your menu.</p>
                 <div id="customPagesList" style="margin-top:12px;"></div>
                 <div id="customPagesAdd" style="margin-top:14px;">
                     <div>
                         <input type="text" id="newCustomPageName" placeholder="e.g. About" maxlength="50" class="comment-author-input" style="max-width:100%;margin-bottom:4px;">
-                        <p class="settings-hint" style="margin:0;font-size:0.78rem;">This name will appear in the menu (shown lowercased).</p>
+                        <p class="settings-hint" style="margin:0;font-size:0.78rem;">Menu label (shown lowercase).</p>
                     </div>
                     <div style="display:flex;column-gap:8px;align-items:center;margin-top:15px;">
                         <button type="button" class="comment-submit-btn" id="addCustomPageBtn" onclick="addCustomPage()">Add page</button>
@@ -134,31 +129,27 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- Theme -->
             <div class="settings-section">
                 <h3>Theme</h3>
-                <p class="settings-hint">Pick the light look for your site — every visitor sees it. Dark mode stays available to each visitor through the menu toggle.</p>
+                <p class="settings-hint">The light theme visitors see. They can still switch to dark in the menu.</p>
                 <div class="settings-option">
                     <label>
                         <input type="radio" name="lightTheme" value="sepia" ${(settings.lightTheme || 'sepia') === 'sepia' ? 'checked' : ''}>
                         <span class="theme-swatch theme-swatch-sepia"></span>
                         Sepia
-                        <span class="settings-desc">Warm paper tones — the classic Scrawl default.</span>
                     </label>
                     <label>
                         <input type="radio" name="lightTheme" value="white" ${settings.lightTheme === 'white' ? 'checked' : ''}>
                         <span class="theme-swatch theme-swatch-white"></span>
                         White
-                        <span class="settings-desc">Clean, pure white.</span>
                     </label>
                     <label>
                         <input type="radio" name="lightTheme" value="pink" ${settings.lightTheme === 'pink' ? 'checked' : ''}>
                         <span class="theme-swatch theme-swatch-pink"></span>
                         Baby Pink
-                        <span class="settings-desc">Soft pastel pink-lavender with plum text.</span>
                     </label>
                     <label>
                         <input type="radio" name="lightTheme" value="alice" ${settings.lightTheme === 'alice' ? 'checked' : ''}>
                         <span class="theme-swatch theme-swatch-alice"></span>
                         Alice Blue
-                        <span class="settings-desc">Very light sky blue — airy and calm.</span>
                     </label>
                 </div>
                 <button type="button" class="comment-submit-btn" onclick="saveTheme()">Save</button>
@@ -177,7 +168,7 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- Account -->
             <div class="settings-section">
                 <h3>Account</h3>
-                <p class="settings-hint">${ownerUser ? `Your login username is <b>${escapeHtml(ownerUser)}</b>. ` : 'No username yet — '}logging in requires this username and your password${ownerUser ? '' : ' once it\'s saved'}.</p>
+                <p class="settings-hint">${ownerUser ? 'Username you use to log in.' : 'No username yet.'}</p>
                 <input type="text" id="settingsUsername" value="${escapeHtml(ownerUser)}" placeholder="your-username" required minlength="3" maxlength="30" autocomplete="username" class="comment-author-input" style="max-width:100%;">
                 <button type="button" class="comment-submit-btn" onclick="saveUsername()">Save</button>
                 <span class="settings-status" id="usernameStatus" role="status" aria-live="polite"></span>
@@ -195,7 +186,7 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- Edit Footer -->
             <div class="settings-section">
                 <h3>Edit Footer</h3>
-                <p class="settings-hint">The copyright/footer text shown at the bottom of your site. You can use <b>bold</b>, <i>italic</i>, and links.</p>
+                <p class="settings-hint">Text shown in the site footer.</p>
                 <div class="article-editor-toolbar" style="position:static;">
                     <button type="button" onclick="execFooterCmd('bold')" title="Bold"><b>B</b></button>
                     <button type="button" onclick="execFooterCmd('italic')" title="Italic"><i>I</i></button>
@@ -223,7 +214,7 @@ router.get('/settings', requireOwner, (req, res) => {
             <!-- API Keys -->
             <div class="settings-section" id="apiKeysSection">
                 <h3>API Keys</h3>
-                <p class="settings-hint">Let an external assistant read content, prepare drafts and make approved changes. Keys grant technical access only — review changes yourself.</p>
+                <p class="settings-hint">For external tools and AI assistants. Review any changes they make.</p>
 
                 <div class="api-key-block api-key-existing-block">
                     <h4 class="api-key-list-heading">Existing keys</h4>
@@ -240,7 +231,7 @@ router.get('/settings', requireOwner, (req, res) => {
                             <button type="button" class="comment-submit-btn" onclick="copyApiKey(this)">Copy key</button>
                             <button type="button" class="back-link api-key-dismiss" onclick="dismissApiKeyReveal()">I saved it</button>
                         </div>
-                        <p class="api-key-warning">Store it in your password manager or local secret store. Never put it in a URL, browser storage, screenshots or public code.</p>
+                        <p class="api-key-warning">Store it like a password — never in URLs, screenshots, or public code.</p>
                     </div>
                     <div class="api-key-create">
                         <label class="api-key-field-label" for="apiKeyLabel">Label</label>

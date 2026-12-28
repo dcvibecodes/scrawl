@@ -132,7 +132,7 @@ router.get('/articles/new', requireOwner, (req, res) => {
                 <button type="button" onclick="toggleHtmlMode()" title="HTML source mode" id="htmlModeBtn">&#60;/&#62;</button>
             </div>
             <div id="article-content" class="article-content-editor" contenteditable="true" data-placeholder="Write your article..."></div>
-            <div class="editor-hint">Enter = new paragraph · Shift+Enter or ↵ button = line break · Tab = indent list item · Image button, drag-drop, or paste inserts a picture</div>
+            <div class="editor-hint">Shift+Enter for a line break.</div>
             <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
             <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
                 <button type="button" onclick="submitArticle('published', this)">Publish</button>
@@ -232,7 +232,7 @@ router.get('/articles/:id', async (req, res) => {
         ` : '';
 
         const conflictNotice = req.query.conflict === '1'
-            ? '<p class="settings-hint" style="margin-bottom:16px;color:#d96b6b;">This article was changed somewhere else while your editor was open. The newer version is shown below; reopen the editor to make further changes.</p>'
+            ? '<p class="settings-hint" style="margin-bottom:16px;color:#d96b6b;">This article changed while you were editing. The latest version is shown below.</p>'
             : '';
 
         const bodyContent = `
@@ -341,7 +341,7 @@ router.get('/articles/:id/edit', requireOwner, async (req, res) => {
                 <button type="button" onclick="toggleHtmlMode()" title="HTML source mode" id="htmlModeBtn">&#60;/&#62;</button>
             </div>
             <div id="article-content" class="article-content-editor" contenteditable="true" data-placeholder="Write your article...">${article.content}</div>
-                <div class="editor-hint">Enter = new paragraph · Shift+Enter or ↵ button = line break · Tab = indent list item · Image button, drag-drop, or paste inserts a picture</div>
+                <div class="editor-hint">Shift+Enter for a line break.</div>
                 <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
                 <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
                     <button type="button" onclick="updateArticle('published', this)">
@@ -443,7 +443,7 @@ router.put('/articles/:id', requireOwner, async (req, res) => {
             return res.status(409).json({
                 success: false,
                 code: 'revision_conflict',
-                error: 'This article changed elsewhere. Reload before saving so you do not lose the newer edit.'
+                error: 'This article changed. Reload to get the latest version.'
             });
         }
 

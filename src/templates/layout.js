@@ -218,7 +218,7 @@ const layoutTemplate = ({ title, bodyContent, isOwner, blogTitle, searchQuery, c
         </div>
     </div>
     <script src="/shortcuts.js?v=48"></script>
-    <script src="/app.js?v=49"></script>
+    <script src="/app.js?v=50"></script>
 </body>
 </html>
 `;

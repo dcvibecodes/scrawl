@@ -26,13 +26,13 @@ const { sanitizeFooterHtml, escapeHtml } = require('../utils/html');
 const setupFormHtml = (errorHtml, prevUsername) => `
         <div class="setup-container">
             <h2>Set Up Your Site</h2>
-            <p>This is a one-time setup. Choose a username and a strong password to protect your site. You'll need these to publish, edit, and delete posts.</p>
+            <p>Choose the owner username and password.</p>
             ${errorHtml}
             <form action="/setup" method="POST">
                 <input type="text" name="username" placeholder="Choose a username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9-]{3,30}" title="3-30 characters: letters, numbers, dashes only" autocomplete="username" value="${escapeHtml(prevUsername || '')}">
-                <div class="password-requirements">Username: 3–30 characters — letters, numbers, or dashes (stored lowercase).</div>
+                <div class="password-requirements">3–30 characters, shown lowercase.</div>
                 <input type="password" name="password" placeholder="Choose a password" required minlength="8" autocomplete="new-password">
-                <div class="password-requirements">Minimum 8 characters. Use a mix of letters, numbers, and symbols.</div>
+                <div class="password-requirements">At least 8 characters.</div>
                 <input type="password" name="confirm" placeholder="Confirm password" required minlength="8" autocomplete="new-password" style="margin-top:10px;">
                 <button type="submit">Set Up Site</button>
             </form>

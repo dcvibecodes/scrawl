@@ -142,7 +142,7 @@ async function renderPostsFeed(req, res) {
                 });
                 </script>
                 <div class="char-counter" id="char-counter">0 words &middot; 0 characters</div>
-                <div class="shortcut-hint">Shortcuts: <kbd>N</kbd> = new post &middot; <kbd>/</kbd> or <kbd>&#8984;K</kbd> = search &middot; <kbd>?</kbd> = shortcuts</div>
+                <div class="shortcut-hint">Press <kbd>?</kbd> for shortcuts</div>
                 <div class="publish-row">
                     <button type="submit">Post</button>
                 </div>
@@ -699,7 +699,7 @@ router.post('/edit/:id', requireOwner, async (req, res) => {
         if (expectedRevision === null || !Number.isInteger(expectedRevision) || expectedRevision < 1) {
             return sendPostConflict(res, req.params.id, {
                 heading: 'This page is out of date',
-                body: 'Reload the editor before saving so an older cached page cannot overwrite a newer edit.'
+                body: 'Reload before saving to get the latest version.'
             });
         }
 
@@ -722,7 +722,7 @@ router.post('/edit/:id', requireOwner, async (req, res) => {
         if (outcome.conflict) {
             return sendPostConflict(res, req.params.id, {
                 heading: 'This post changed elsewhere',
-                body: 'Your edit was not saved because a newer version exists. Reload the editor to see the latest version.'
+                body: 'Your edit was not saved. Reload to get the latest version.'
             });
         }
         res.redirect('/post/' + req.params.id);
@@ -781,7 +781,7 @@ router.get('/landing/edit', requireOwner, async (req, res) => {
                 <button type="button" onclick="toggleHtmlMode()" title="HTML source mode" id="htmlModeBtn">&#60;/&#62;</button>
             </div>
             <div id="article-content" class="article-content-editor" contenteditable="true" data-placeholder="Write your landing page content...">${content}</div>
-            <div class="editor-hint">Enter = new paragraph · Shift+Enter or ↵ button = line break · Tab = indent list item · Image button, drag-drop, or paste inserts a picture</div>
+            <div class="editor-hint">Shift+Enter for a line break.</div>
             <div class="char-counter" id="article-char-counter">0 words &middot; 0 characters</div>
             <div class="publish-row" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">
                 <button type="button" onclick="saveLanding(this)">Save</button>

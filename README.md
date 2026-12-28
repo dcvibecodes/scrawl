@@ -1,6 +1,6 @@
 # Scrawl
 
-**Version 4.12.3**
+**Version 4.12.4**
 
 A minimalist blogging platform for quick posts, long-form articles, and reader discussion.
 
@@ -280,6 +280,11 @@ Added threaded reader comments with moderation, owner identity (configurable dis
 ---
 
 ## Changelog
+
+### Version 4.12.4
+
+- **Interface copy pass using the ui-copy skill** — Setup hints, Settings section hints/descriptions, API-key scope descriptions, custom-page labels, editor hints, conflict notices and app-update/offline notices are shorter. Removed repeated theme-swatch descriptions and section hints; kept key-once, destructive and moderation warnings. Copy only; no feature or layout changes.
+- **Cache busting** — `app.js?v=50`, service worker `scrawl-v52`; version 4.12.4. Node suite 132 pass.
 
 ### Version 4.12.3
 
